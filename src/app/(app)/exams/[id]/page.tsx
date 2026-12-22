@@ -1,17 +1,19 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import {
-  ArrowLeft,
   CalendarDays,
   ClipboardCheck,
   FileCheck,
+  Lock,
   Save,
+  Unlock,
   type LucideIcon,
 } from "lucide-react";
 import { requireCapability } from "@/lib/auth/guard";
 import { requireSchool } from "@/lib/data/school";
 import { db } from "@/lib/db";
 import { can, isScopedRole, requireModule, teacherScope } from "@/lib/rbac";
+import { examStatusLabel } from "@/lib/domain/defaults";
 import {
   Alert,
   Badge,
@@ -26,7 +28,7 @@ import {
   Th,
   buttonStyles,
 } from "@/components/ui";
-import { enterMarksAction } from "./actions";
+import { enterMarksAction, updateExamStatus } from "./actions";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -64,6 +66,7 @@ export default async function ExamDetailPage({
   const query = await searchParams;
   const notice = noticeFor(query);
   const canEnter = can(user.role, "marks.enter");
+  const canManage = can(user.role, "exams.manage");
   const error = Array.isArray(query.error) ? query.error[0] : query.error;
   const scope = isScopedRole(user.role) ? teacherScope(user.staff) : { classIds: [], subjectIds: [] };
 
@@ -109,6 +112,8 @@ export default async function ExamDetailPage({
   if (!exam) notFound();
 
   const StatusIcon = statusIcon(exam.status);
+  const isOpen = exam.status === "OPEN";
+  const canEditMarks = canEnter && isOpen;
 
   const marksByStudent = new Map<string, any[]>();
   existingMarks.forEach((m) => {
@@ -124,15 +129,67 @@ export default async function ExamDetailPage({
         description={`${exam.term ? `${exam.term.label} ${exam.term.year}` : "—"} · Max ${exam.maxMarks}`}
         meta={
           <Badge tone={STATUS_TONES[exam.status] ?? "neutral"}>
-            {exam.status.charAt(0) + exam.status.slice(1).toLowerCase()}
+            {examStatusLabel(exam.status)}
           </Badge>
         }
         actions={
-          exam.status === "PUBLISHED" ? (
-            <Link href={`/reports/report-card?exam=${id}`} className={buttonStyles("primary")}>
-              <FileCheck className="size-3.5" /> Report cards
-            </Link>
-          ) : null
+          <>
+            {exam.status === "PUBLISHED" ? (
+              <Link href={`/reports/report-card?exam=${id}`} className={buttonStyles("primary")}>
+                <FileCheck className="size-3.5" /> Report cards
+              </Link>
+            ) : null}
+            {canManage && exam.status === "DRAFT" ? (
+              <form action={updateExamStatus}>
+                <input type="hidden" name="examId" value={exam.id} />
+                <input type="hidden" name="status" value="OPEN" />
+                <Button type="submit" variant="primary">
+                  <ClipboardCheck className="size-3.5" /> Open exam
+                </Button>
+              </form>
+            ) : null}
+            {canManage && exam.status === "OPEN" ? (
+              <form action={updateExamStatus}>
+                <input type="hidden" name="examId" value={exam.id} />
+                <input type="hidden" name="status" value="LOCKED" />
+                <Button type="submit" variant="secondary">
+                  <Lock className="size-3.5" /> Close exam
+                </Button>
+              </form>
+            ) : null}
+            {canManage && exam.status === "LOCKED" ? (
+              <>
+                <form action={updateExamStatus}>
+                  <input type="hidden" name="examId" value={exam.id} />
+                  <input type="hidden" name="status" value="OPEN" />
+                  <Button type="submit" variant="secondary">
+                    <Unlock className="size-3.5" /> Reopen
+                  </Button>
+                </form>
+                <form action={updateExamStatus}>
+                  <input type="hidden" name="examId" value={exam.id} />
+                  <input type="hidden" name="status" value="PUBLISHED" />
+                  <Button type="submit" variant="primary">
+                    <FileCheck className="size-3.5" /> Publish results
+                  </Button>
+                </form>
+              </>
+            ) : null}
+            {canManage && exam.status === "PUBLISHED" ? (
+              <details className="relative">
+                <summary className={buttonStyles("secondary")}>Manage</summary>
+                <div className="absolute right-0 top-full z-30 mt-1 w-56 rounded-md border border-line bg-[var(--color-surface)] p-2 shadow-lg">
+                  <form action={updateExamStatus}>
+                    <input type="hidden" name="examId" value={exam.id} />
+                    <input type="hidden" name="status" value="LOCKED" />
+                    <Button type="submit" variant="secondary" size="sm" className="w-full">
+                      <Lock className="size-3.5" /> Revert to closed
+                    </Button>
+                  </form>
+                </div>
+              </details>
+            ) : null}
+          </>
         }
       />
 
@@ -144,6 +201,30 @@ export default async function ExamDetailPage({
       {error ? (
         <div className="mb-4">
           <Alert tone="danger">{error}</Alert>
+        </div>
+      ) : null}
+
+      {exam.status === "DRAFT" ? (
+        <div className="mb-4">
+          <Alert tone="info">
+            This exam is still a draft. Open it when you are ready for teachers to enter marks.
+            {canManage ? " Use the Open exam button above." : ""}
+          </Alert>
+        </div>
+      ) : null}
+      {exam.status === "LOCKED" ? (
+        <div className="mb-4">
+          <Alert tone="warning">
+            This exam is closed. Marks are locked against changes until the exam is reopened.
+          </Alert>
+        </div>
+      ) : null}
+      {exam.status === "PUBLISHED" ? (
+        <div className="mb-4">
+          <Alert tone="success">
+            Results are published and report cards are available. Marks stay locked; revert to closed
+            first if corrections are needed.
+          </Alert>
         </div>
       ) : null}
 
@@ -229,13 +310,13 @@ export default async function ExamDetailPage({
                                   max={exam.maxMarks}
                                   defaultValue={mark?.score != null ? String(mark.score) : ""}
                                   className="h-7 w-16 text-xs text-right border-b border-line focus:border-brand p-0 pl-1"
-                                  disabled={exam.status === "PUBLISHED" || !canEnter}
+                                  disabled={!canEditMarks}
                                 />
                                 <Button
                                   type="submit"
                                   variant="ghost"
                                   size="sm"
-                                  disabled={exam.status === "PUBLISHED" || !canEnter}
+                                  disabled={!canEditMarks}
                                   className="ml-1 size-6 p-0"
                                 >
                                   <Save className="size-3" />
@@ -257,9 +338,12 @@ export default async function ExamDetailPage({
               </table>
             </TableShell>
           </div>
-          {canEnter && exam.status !== "PUBLISHED" ? (
+          {canEnter ? (
             <div className="mt-4 flex items-center gap-2 text-xs text-muted">
-              <Save className="size-3.5" /> Scores save individually when you submit each field.
+              <Save className="size-3.5" />
+              {isOpen
+                ? "Scores save individually when you submit each field."
+                : "Marks are locked because this exam is not open."}
             </div>
           ) : null}
         </Card>
@@ -276,5 +360,14 @@ function noticeFor(params: Record<string, string | string[] | undefined>) {
   };
   if (value("error")) return { tone: "danger" as const, message: value("error")! };
   if (value("saved")) return { tone: "success" as const, message: "Marks saved." };
+  if (value("status") === "open") {
+    return { tone: "success" as const, message: "Exam opened. Teachers can enter marks now." };
+  }
+  if (value("status") === "locked") {
+    return { tone: "warning" as const, message: "Exam closed. Marks are now locked." };
+  }
+  if (value("status") === "published") {
+    return { tone: "success" as const, message: "Results published. Report cards are available." };
+  }
   return null;
 }

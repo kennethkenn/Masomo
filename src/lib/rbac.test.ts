@@ -56,6 +56,17 @@ describe("RBAC role matrix", () => {
     expect(can("TEACHER", "exams.view")).toBe(true);
   });
 
+  it("limits attendance to Principal, DOS and Teacher", () => {
+    expect(can("PRINCIPAL", "attendance.view")).toBe(true);
+    expect(can("PRINCIPAL", "attendance.manage")).toBe(true);
+    expect(can("DOS", "attendance.view")).toBe(true);
+    expect(can("DOS", "attendance.manage")).toBe(true);
+    expect(can("TEACHER", "attendance.view")).toBe(true);
+    expect(can("TEACHER", "attendance.manage")).toBe(true);
+    expect(can("BURSAR", "attendance.view")).toBe(false);
+    expect(can("BURSAR", "attendance.manage")).toBe(false);
+  });
+
   it("DOS can manage academics and timetable", () => {
     expect(can("DOS", "academic.manage")).toBe(true);
     expect(can("DOS", "timetable.manage")).toBe(true);

@@ -68,7 +68,7 @@ export function ExamForm({
             <Select id="status" name="status" defaultValue="OPEN">
               <option value="DRAFT">Draft (preparatory)</option>
               <option value="OPEN">Open (accepting marks)</option>
-              <option value="LOCKED">Locked (under review)</option>
+              <option value="LOCKED">Closed (marks locked)</option>
               <option value="PUBLISHED">Published (final results)</option>
             </Select>
           </Field>

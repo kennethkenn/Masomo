@@ -6,6 +6,7 @@ import { requireSchool } from "@/lib/data/school";
 import { db } from "@/lib/db";
 import { can, requireModule } from "@/lib/rbac";
 import { formatDate } from "@/lib/domain/format";
+import { examStatusLabel } from "@/lib/domain/defaults";
 import {
   Alert,
   Badge,
@@ -135,7 +136,7 @@ export default async function ExamsPage({
                       </Td>
                       <Td>
                         <Badge tone={tone}>
-                          {exam.status.charAt(0) + exam.status.slice(1).toLowerCase()}
+                          {examStatusLabel(exam.status)}
                         </Badge>
                       </Td>
                       <Td className="text-right">

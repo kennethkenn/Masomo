@@ -52,9 +52,12 @@ export async function createExam(
 
   const term = await db.term.findFirst({
     where: { id: parsed.data.termId, schoolId: school.id },
-    select: { id: true, label: true, year: true },
+    select: { id: true, label: true, year: true, status: true },
   });
   if (!term) return { error: "Selected term not found." };
+  if (term.status === "CLOSED") {
+    return { error: "This term is closed. Create exams for an open or upcoming term." };
+  }
 
   const opens = parsed.data.opens ? new Date(`${parsed.data.opens}T00:00:00.000Z`) : null;
   const closes = parsed.data.closes ? new Date(`${parsed.data.closes}T00:00:00.000Z`) : null;
@@ -81,6 +84,7 @@ export async function createExam(
         opens,
         closes,
         status: parsed.data.status,
+        publishedAt: parsed.data.status === "PUBLISHED" ? new Date() : null,
       },
     });
     examId = exam.id;

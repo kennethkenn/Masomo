@@ -103,9 +103,10 @@ export function TermForm({
 
       <div className="rounded-md border border-line bg-canvas/60 px-4 py-3 text-xs leading-5 text-muted">
         The term status follows the dates: <strong className="text-ink">Upcoming</strong> before the
-        opening date, <strong className="text-ink">Active</strong> between the dates, and{" "}
-        <strong className="text-ink">Closed</strong> after the closing date. Marking a term as the
-        current term is a separate action.
+        opening date, <strong className="text-ink">Active</strong> from the opening date through the
+        closing date, and <strong className="text-ink">Closed</strong> after the closing date. Terms
+        cannot overlap; dates are checked when saving. Marking a term as the current term is a
+        separate action.
       </div>
 
       <div className="flex flex-wrap items-center gap-2 pt-1">

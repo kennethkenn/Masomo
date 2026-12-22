@@ -11,6 +11,8 @@ import {
   TEACHING_PERIODS,
   WEEKDAYS,
   deriveTermStatus,
+  canTransitionExamStatus,
+  examStatusLabel,
 } from "@/lib/domain/defaults";
 
 describe("formatKES", () => {
@@ -87,6 +89,44 @@ describe("deriveTermStatus", () => {
     expect(deriveTermStatus(new Date("2026-01-01"), new Date("2026-03-01"), now)).toBe(
       "CLOSED",
     );
+  });
+
+  it("keeps the closing date inclusive all day in UTC", () => {
+    const endOfClosingDay = new Date("2026-03-01T23:59:59.000Z");
+    expect(
+      deriveTermStatus(new Date("2026-01-01"), new Date("2026-03-01"), endOfClosingDay),
+    ).toBe("ACTIVE");
+  });
+
+  it("treats the opening date as active from the start of the day", () => {
+    const startOfOpeningDay = new Date("2026-06-15T00:00:00.000Z");
+    expect(
+      deriveTermStatus(
+        new Date("2026-06-15"),
+        new Date("2026-09-01"),
+        startOfOpeningDay,
+      ),
+    ).toBe("ACTIVE");
+  });
+});
+
+describe("exam lifecycle", () => {
+  it("maps the closed state label", () => {
+    expect(examStatusLabel("DRAFT")).toBe("Draft");
+    expect(examStatusLabel("OPEN")).toBe("Open");
+    expect(examStatusLabel("LOCKED")).toBe("Closed");
+    expect(examStatusLabel("PUBLISHED")).toBe("Published");
+  });
+
+  it("allows only the defined status transitions", () => {
+    expect(canTransitionExamStatus("DRAFT", "OPEN")).toBe(true);
+    expect(canTransitionExamStatus("DRAFT", "PUBLISHED")).toBe(false);
+    expect(canTransitionExamStatus("OPEN", "LOCKED")).toBe(true);
+    expect(canTransitionExamStatus("OPEN", "PUBLISHED")).toBe(false);
+    expect(canTransitionExamStatus("LOCKED", "OPEN")).toBe(true);
+    expect(canTransitionExamStatus("LOCKED", "PUBLISHED")).toBe(true);
+    expect(canTransitionExamStatus("PUBLISHED", "OPEN")).toBe(false);
+    expect(canTransitionExamStatus("PUBLISHED", "LOCKED")).toBe(true);
   });
 });
 

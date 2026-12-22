@@ -23,9 +23,12 @@ const paymentSchema = z.object({
   reference: z.string().trim().max(100).optional().default(""),
 });
 
-function refresh() {
+function refresh(studentId?: string) {
   revalidatePath("/finance");
-  revalidatePath("/dashboard", "layout");
+  revalidatePath("/");
+  revalidatePath("/reports/fee-statement");
+  revalidatePath("/reports/term-summary");
+  if (studentId) revalidatePath(`/students/${studentId}`);
 }
 
 export async function createPayment(
@@ -57,9 +60,12 @@ export async function createPayment(
 
   const term = await db.term.findFirst({
     where: { id: parsed.data.termId, schoolId: school.id },
-    select: { id: true, label: true, year: true },
+    select: { id: true, label: true, year: true, status: true },
   });
   if (!term) return { error: "Term not found." };
+  if (term.status === "CLOSED") {
+    return { error: "This term is closed. Select an open or upcoming term for new payments." };
+  }
 
   const duplicate = await db.payment.findFirst({
     where: { schoolId: school.id, receiptNo: parsed.data.receiptNo },
@@ -69,17 +75,35 @@ export async function createPayment(
 
   let paymentId = "";
   try {
-    const payment = await db.payment.create({
-      data: {
-        schoolId: school.id,
-        studentId: student.id,
-        termId: term.id,
-        amount: parsed.data.amount,
-        method: parsed.data.method,
-        receiptNo: parsed.data.receiptNo,
-        reference: parsed.data.reference,
-        recordedById: user.id,
-      },
+    const payment = await db.$transaction(async (tx) => {
+      const created = await tx.payment.create({
+        data: {
+          schoolId: school.id,
+          studentId: student.id,
+          termId: term.id,
+          amount: parsed.data.amount,
+          method: parsed.data.method,
+          receiptNo: parsed.data.receiptNo,
+          reference: parsed.data.reference,
+          recordedById: user.id,
+        },
+      });
+      await tx.ledgerEntry.create({
+        data: {
+          schoolId: school.id,
+          studentId: student.id,
+          termId: term.id,
+          type: "PAYMENT",
+          amount: parsed.data.amount,
+          description: "Fee payment",
+          receiptNo: parsed.data.receiptNo,
+          reference: parsed.data.reference,
+          paymentId: created.id,
+          recordedById: user.id,
+          createdAt: created.paidAt,
+        },
+      });
+      return created;
     });
     paymentId = payment.id;
   } catch (error) {
@@ -98,6 +122,6 @@ export async function createPayment(
     summary: `Recorded payment of ${parsed.data.amount} KES for ${student.firstName} ${student.lastName} (${term.label} ${term.year})`,
   });
 
-  refresh();
+  refresh(student.id);
   redirect(`/finance?recorded=1`);
 }

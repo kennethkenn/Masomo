@@ -1,10 +1,15 @@
 import Link from "next/link";
 import { ArrowRight, CalendarDays, ClipboardCheck, Users, Wallet } from "lucide-react";
 import { getAppContext } from "@/lib/data/school";
+import {
+  getFinanceSummary,
+  getOutstandingAccounts,
+  type OutstandingAccount,
+} from "@/lib/data/finance";
 import { db } from "@/lib/db";
 import { can, moduleEnabled, teacherScope } from "@/lib/rbac";
 import { formatDate, formatDateTime, formatKES } from "@/lib/domain/format";
-import { TEACHING_PERIODS, WEEKDAYS } from "@/lib/domain/defaults";
+import { TEACHING_PERIODS, WEEKDAYS, examStatusLabel } from "@/lib/domain/defaults";
 import {
   Badge,
   Card,
@@ -27,9 +32,13 @@ export default async function DashboardPage() {
 
   const isTeacher = user.role === "TEACHER";
   const scope = isTeacher && user.staff ? teacherScope(user.staff) : { classIds: [], subjectIds: [] };
-  const classWhere = isTeacher && scope.classIds.length ? { classId: { in: scope.classIds } } : {};
-  const classListWhere = isTeacher && scope.classIds.length ? { id: { in: scope.classIds } } : {};
-  const subjectWhere = isTeacher && scope.subjectIds.length ? { id: { in: scope.subjectIds } } : {};
+  // Teachers must never fall back to the whole school when they have no assignments.
+  const classWhere = isTeacher ? { classId: { in: scope.classIds } } : {};
+  const classListWhere = isTeacher ? { id: { in: scope.classIds } } : {};
+  const subjectWhere = isTeacher ? { id: { in: scope.subjectIds } } : {};
+  const examScopeWhere = isTeacher
+    ? { marks: { some: { subjectId: { in: scope.subjectIds } } } }
+    : {};
 
   const isFinanceEnabled =
     moduleEnabled(school.modules, "FINANCE") && can(user.role, "finance.view") && !isTeacher;
@@ -51,6 +60,7 @@ export default async function DashboardPage() {
     recentAudits,
     teacherLessons,
     classesList,
+    outstandingAccounts,
   ] = await Promise.all([
     db.student.count({ where: { schoolId: school.id, status: "ACTIVE", ...classWhere } }),
     isTeacher ? 0 : db.staffMember.count({ where: { schoolId: school.id, status: "ACTIVE" } }),
@@ -60,9 +70,7 @@ export default async function DashboardPage() {
       ? db.exam.findMany({
           where: {
             schoolId: school.id,
-            ...(isTeacher && scope.subjectIds.length
-              ? { marks: { some: { subjectId: { in: scope.subjectIds } } } }
-              : {}),
+            ...examScopeWhere,
           },
           orderBy: { createdAt: "desc" },
           take: 5,
@@ -77,9 +85,7 @@ export default async function DashboardPage() {
           where: {
             schoolId: school.id,
             status: "PUBLISHED",
-            ...(isTeacher && scope.subjectIds.length
-              ? { marks: { some: { subjectId: { in: scope.subjectIds } } } }
-              : {}),
+            ...examScopeWhere,
           },
         })
       : Promise.resolve(0),
@@ -94,27 +100,7 @@ export default async function DashboardPage() {
         })
       : Promise.resolve([]),
     isFinanceEnabled
-      ? Promise.all([
-          db.payment.aggregate({
-            where: { schoolId: school.id, ...(term ? { termId: term.id } : {}) },
-            _sum: { amount: true },
-          }),
-          db.charge.findMany({
-            where: { schoolId: school.id, ...(term ? { termId: term.id } : {}) },
-            select: { items: { select: { amount: true } } },
-          }),
-        ]).then(([paymentSum, charges]) => {
-          const totalCharged = charges.reduce(
-            (sum, c) => sum + c.items.reduce((s, i) => s + i.amount, 0),
-            0,
-          );
-          const totalPaid = paymentSum._sum.amount ?? 0;
-          return {
-            totalPaid,
-            totalCharged,
-            arrears: Math.max(0, totalCharged - totalPaid),
-          };
-        })
+      ? getFinanceSummary(school.id, term?.id)
       : Promise.resolve(null),
     isTimetableEnabled
       ? db.timetable.findFirst({
@@ -164,6 +150,11 @@ export default async function DashboardPage() {
         _count: { select: { students: true } },
       },
     }),
+    user.role === "BURSAR" && isFinanceEnabled
+      ? getOutstandingAccounts(school.id, term?.id, 5).then(
+          (rows): OutstandingAccount[] => rows,
+        )
+      : Promise.resolve<OutstandingAccount[]>([]),
   ]);
 
   const metrics: MetricItem[] = (() => {
@@ -184,8 +175,8 @@ export default async function DashboardPage() {
         },
         {
           label: "Outstanding",
-          value: formatKES(financials?.arrears ?? 0, { compact: true }),
-          tone: (financials?.arrears ?? 0) > 0 ? "warning" : "default",
+          value: formatKES(financials?.outstanding ?? 0, { compact: true }),
+          tone: (financials?.outstanding ?? 0) > 0 ? "warning" : "default",
           href: "/finance",
         },
         {
@@ -222,9 +213,9 @@ export default async function DashboardPage() {
                 href: "/finance",
               },
               {
-                label: "Arrears",
-                value: formatKES(financials.arrears, { compact: true }),
-                tone: (financials.arrears > 0 ? "warning" : "default") as MetricItem["tone"],
+                label: "Outstanding",
+                value: formatKES(financials.outstanding, { compact: true }),
+                tone: (financials.outstanding > 0 ? "warning" : "default") as MetricItem["tone"],
                 href: "/finance",
               },
             ]
@@ -352,7 +343,9 @@ export default async function DashboardPage() {
 
   const dayOfWeekIndex = (new Date().getDay() + 6) % 7;
   const currentWeekday = dayOfWeekIndex <= 4 ? WEEKDAYS[dayOfWeekIndex] : null;
-  const hasSecondaryColumn = classesList.length > 0 || recentAudits.length > 0;
+  const showOutstandingCard = user.role === "BURSAR" && isFinanceEnabled;
+  const showClassesCard = user.role !== "BURSAR" && classesList.length > 0;
+  const hasSecondaryColumn = showOutstandingCard || showClassesCard || recentAudits.length > 0;
 
   return (
     <>
@@ -437,7 +430,7 @@ export default async function DashboardPage() {
                         </p>
                       </div>
                       <Badge tone={EXAM_TONE[exam.status] ?? "neutral"}>
-                        {exam.status.charAt(0) + exam.status.slice(1).toLowerCase()}
+                        {examStatusLabel(exam.status)}
                       </Badge>
                     </Link>
                   ))}
@@ -509,7 +502,45 @@ export default async function DashboardPage() {
 
         {hasSecondaryColumn ? (
           <div className="space-y-6">
-            {classesList.length > 0 ? (
+            {showOutstandingCard ? (
+              <Card className="overflow-hidden">
+                <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+                  <h2 className="text-sm font-semibold text-ink">Outstanding accounts</h2>
+                  <Link href="/finance" className="text-xs font-medium text-muted hover:text-ink">
+                    View finance
+                  </Link>
+                </div>
+                {outstandingAccounts.length ? (
+                  <div className="divide-y divide-line">
+                    {outstandingAccounts.map((account) => (
+                      <Link
+                        key={account.chargeId}
+                        href={`/students/${account.studentId}`}
+                        className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-canvas/60"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[13px] font-medium text-ink">
+                            {account.studentName}
+                          </p>
+                          <p className="truncate text-xs text-muted">
+                            {account.admNo} · {account.className} · {account.termName}
+                          </p>
+                        </div>
+                        <span className="tabular shrink-0 text-[13px] font-semibold text-amber-700 dark:text-amber-400">
+                          {formatKES(account.balance)}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="px-5 py-6 text-xs text-muted">
+                    No outstanding balances for this term.
+                  </p>
+                )}
+              </Card>
+            ) : null}
+
+            {showClassesCard ? (
               <Card className="overflow-hidden">
                 <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
                   <h2 className="text-sm font-semibold text-ink">Classes</h2>
@@ -551,7 +582,7 @@ export default async function DashboardPage() {
               </Card>
             ) : null}
 
-            {!isTimetableEnabled && !classesList.length && !recentAudits.length ? (
+            {!showOutstandingCard && !showClassesCard && !recentAudits.length ? (
               <Card className="p-5 text-xs text-muted">
                 <CalendarDays className="mb-2 size-4" />
                 No additional items to display.

@@ -17,6 +17,9 @@ export interface FeeStructureFormState {
 function refresh() {
   revalidatePath("/finance");
   revalidatePath("/finance/structure");
+  revalidatePath("/students", "layout");
+  revalidatePath("/reports/fee-statement");
+  revalidatePath("/reports/term-summary");
   revalidatePath("/");
 }
 
@@ -41,6 +44,9 @@ export async function saveFeeStructure(
     where: { id: termId, schoolId: school.id },
   });
   if (!term) return { error: "Selected term not found." };
+  if (term.status === "CLOSED") {
+    return { error: "This term is closed. Configure fee structures for an open or upcoming term." };
+  }
 
   // Parse itemized breakdown items
   const itemNames = formData.getAll("itemName").map(String);
@@ -58,6 +64,9 @@ export async function saveFeeStructure(
   if (items.length === 0) {
     return { error: "Please add at least one fee item with an amount." };
   }
+  const totalItems = items.reduce((sum, item) => sum + item.amount, 0);
+  let billedCount = 0;
+  let preservedCount = 0;
 
   // Find or create fee structure
   const existing = await db.feeStructure.findFirst({
@@ -116,20 +125,18 @@ export async function saveFeeStructure(
       for (const student of students) {
         const existingCharge = await db.charge.findFirst({
           where: { studentId: student.id, termId },
+          select: { id: true },
         });
 
         if (existingCharge) {
-          await db.chargeItem.deleteMany({ where: { chargeId: existingCharge.id } });
-          await db.charge.update({
-            where: { id: existingCharge.id },
-            data: {
-              items: {
-                create: items.map((it) => ({ name: it.name, amount: it.amount })),
-              },
-            },
-          });
-        } else {
-          await db.charge.create({
+          // Billed accounts are immutable: fee structure edits never overwrite
+          // an existing charge. Use an individual bill/credit correction instead.
+          preservedCount += 1;
+          continue;
+        }
+
+        await db.$transaction(async (tx) => {
+          const charge = await tx.charge.create({
             data: {
               schoolId: school.id,
               studentId: student.id,
@@ -139,7 +146,20 @@ export async function saveFeeStructure(
               },
             },
           });
-        }
+          await tx.ledgerEntry.create({
+            data: {
+              schoolId: school.id,
+              studentId: student.id,
+              termId,
+              type: "CHARGE",
+              amount: totalItems,
+              description: "Term fee charge",
+              chargeId: charge.id,
+              recordedById: user.id,
+            },
+          });
+        });
+        billedCount += 1;
       }
     }
   } catch (err) {
@@ -163,7 +183,12 @@ export async function saveFeeStructure(
   });
 
   refresh();
-  return { success: `Fee structure for ${targetClass} successfully saved.` };
+  const billingNote = applyToLearners
+    ? ` ${billedCount} learner${billedCount === 1 ? "" : "s"} billed${
+        preservedCount ? `; ${preservedCount} existing bill${preservedCount === 1 ? "" : "s"} left unchanged` : ""
+      }.`
+    : "";
+  return { success: `Fee structure for ${targetClass} successfully saved.${billingNote}` };
 }
 
 export async function deleteFeeStructure(formData: FormData) {

@@ -8,6 +8,7 @@ import { requireCapability } from "@/lib/auth/guard";
 import { requireSchool } from "@/lib/data/school";
 import { logAudit } from "@/lib/actions/audit";
 import { isScopedRole, requireModule, teacherScope } from "@/lib/rbac";
+import { canTransitionExamStatus, examStatusLabel } from "@/lib/domain/defaults";
 
 export interface MarksFormState {
   error?: string;
@@ -32,6 +33,7 @@ const markSchema = z.object({
 function refresh(examId: string) {
   revalidatePath(`/exams/${examId}`);
   revalidatePath("/exams");
+  revalidatePath("/reports", "layout");
   revalidatePath("/");
 }
 
@@ -47,14 +49,29 @@ export async function updateExamStatus(formData: FormData) {
   const status = String(formData.get("status") || "") as "DRAFT" | "OPEN" | "LOCKED" | "PUBLISHED";
 
   if (!examId || !["DRAFT", "OPEN", "LOCKED", "PUBLISHED"].includes(status)) {
-    return;
+    redirect("/exams?error=Invalid%20exam%20status.");
+  }
+
+  const exam = await db.exam.findFirst({
+    where: { id: examId, schoolId: school.id },
+    select: { id: true, status: true, name: true },
+  });
+  if (!exam) redirect("/exams?error=Exam%20not%20found.");
+
+  if (!canTransitionExamStatus(exam.status, status)) {
+    const message =
+      exam.status === "PUBLISHED" && status === "OPEN"
+        ? "Published exams must first be reverted to closed before reopening."
+        : `An exam cannot move from ${examStatusLabel(exam.status)} to ${examStatusLabel(status)}.`;
+    redirect(`/exams/${examId}?error=${encodeURIComponent(message)}`);
   }
 
   await db.exam.update({
-    where: { id: examId, schoolId: school.id },
+    where: { id: exam.id },
     data: {
       status,
-      publishedAt: status === "PUBLISHED" ? new Date() : undefined,
+      publishedAt:
+        status === "PUBLISHED" ? new Date() : exam.status === "PUBLISHED" ? null : undefined,
     },
   });
 
@@ -66,10 +83,19 @@ export async function updateExamStatus(formData: FormData) {
     action: "exam.status.updated",
     entityType: "exam",
     entityId: examId,
-    summary: `Changed exam status to ${status}`,
+    summary:
+      status === "LOCKED"
+        ? `Closed exam "${exam.name}" and locked marks against changes`
+        : status === "OPEN"
+          ? `Opened exam "${exam.name}" for mark entry`
+          : status === "PUBLISHED"
+            ? `Published results for exam "${exam.name}"`
+            : `Changed exam "${exam.name}" status to ${examStatusLabel(status)}`,
+    diff: { before: exam.status, after: status },
   });
 
   refresh(examId);
+  redirect(`/exams/${examId}?status=${status.toLowerCase()}`);
 }
 
 export async function enterMarks(
@@ -97,7 +123,15 @@ export async function enterMarks(
     select: { id: true, maxMarks: true, status: true },
   });
   if (!exam) return { error: "Exam not found." };
-  if (exam.status === "PUBLISHED") return { error: "Cannot enter marks for a published exam." };
+  if (exam.status === "DRAFT") {
+    return { error: "This exam is still a draft. Open the exam before entering marks." };
+  }
+  if (exam.status === "LOCKED") {
+    return { error: "This exam is closed. Reopen it before entering or changing marks." };
+  }
+  if (exam.status === "PUBLISHED") {
+    return { error: "Cannot enter marks for a published exam." };
+  }
 
   const score = parsed.data.score === "" ? null : Number(parsed.data.score);
   if (score != null && (score < 0 || score > exam.maxMarks)) {

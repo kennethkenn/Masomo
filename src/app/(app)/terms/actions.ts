@@ -9,6 +9,7 @@ import { requireSchool } from "@/lib/data/school";
 import { logAudit } from "@/lib/actions/audit";
 import { deriveTermStatus } from "@/lib/domain/defaults";
 import { formatDate } from "@/lib/domain/format";
+import { clashMessage, findTermClash, parseTermDates } from "@/lib/domain/terms";
 
 export interface TermFormState {
   error?: string;
@@ -21,45 +22,6 @@ const termSchema = z.object({
   closes: z.string().min(1, "Choose the closing date."),
   nextTermStarts: z.string().optional().default(""),
 });
-
-function parseDates(data: { opens: string; closes: string; nextTermStarts: string }) {
-  const opens = new Date(`${data.opens}T00:00:00.000Z`);
-  const closes = new Date(`${data.closes}T00:00:00.000Z`);
-  const nextTermStarts = data.nextTermStarts
-    ? new Date(`${data.nextTermStarts}T00:00:00.000Z`)
-    : null;
-
-  if (Number.isNaN(opens.getTime()) || Number.isNaN(closes.getTime())) {
-    return { error: "Enter valid term dates." as const };
-  }
-  if (closes <= opens) {
-    return { error: "The closing date must come after the opening date." as const };
-  }
-  if (nextTermStarts && Number.isNaN(nextTermStarts.getTime())) {
-    return { error: "Enter a valid date for the next term." as const };
-  }
-  if (nextTermStarts && nextTermStarts <= closes) {
-    return { error: "The next term should start after this term closes." as const };
-  }
-  return { opens, closes, nextTermStarts };
-}
-
-async function findOverlap(
-  schoolId: string,
-  opens: Date,
-  closes: Date,
-  excludeId?: string,
-) {
-  return db.term.findFirst({
-    where: {
-      schoolId,
-      id: excludeId ? { not: excludeId } : undefined,
-      opens: { lte: closes },
-      closes: { gte: opens },
-    },
-    select: { label: true, year: true },
-  });
-}
 
 function refresh() {
   revalidatePath("/terms");
@@ -86,7 +48,7 @@ export async function createTerm(
     return { error: parsed.error.issues[0]?.message ?? "Check the form and try again." };
   }
 
-  const dates = parseDates(parsed.data);
+  const dates = parseTermDates(parsed.data);
   if ("error" in dates) return { error: dates.error };
 
   const duplicate = await db.term.findFirst({
@@ -97,12 +59,12 @@ export async function createTerm(
     return { error: `${parsed.data.label} ${parsed.data.year} already exists.` };
   }
 
-  const overlap = await findOverlap(school.id, dates.opens, dates.closes);
-  if (overlap) {
-    return {
-      error: `These dates overlap with ${overlap.label} ${overlap.year}. Adjust the dates and try again.`,
-    };
-  }
+  const existingTerms = await db.term.findMany({
+    where: { schoolId: school.id },
+    select: { id: true, label: true, year: true, opens: true, closes: true },
+  });
+  const clash = findTermClash({ opens: dates.opens, closes: dates.closes }, existingTerms);
+  if (clash) return { error: clashMessage(clash) };
 
   const activeTerm = await db.term.findFirst({
     where: { schoolId: school.id, isActive: true },
@@ -169,7 +131,7 @@ export async function updateTerm(
     return { error: parsed.error.issues[0]?.message ?? "Check the form and try again." };
   }
 
-  const dates = parseDates(parsed.data);
+  const dates = parseTermDates(parsed.data);
   if ("error" in dates) return { error: dates.error };
 
   const duplicate = await db.term.findFirst({
@@ -185,10 +147,18 @@ export async function updateTerm(
     return { error: `${parsed.data.label} ${parsed.data.year} already exists.` };
   }
 
-  const overlap = await findOverlap(school.id, dates.opens, dates.closes, id);
-  if (overlap) {
+  const existingTerms = await db.term.findMany({
+    where: { schoolId: school.id, id: { not: id } },
+    select: { id: true, label: true, year: true, opens: true, closes: true },
+  });
+  const clash = findTermClash({ opens: dates.opens, closes: dates.closes }, existingTerms, id);
+  if (clash) return { error: clashMessage(clash) };
+
+  const nextStatus = deriveTermStatus(dates.opens, dates.closes);
+  if (existing.isActive && nextStatus === "CLOSED") {
     return {
-      error: `These dates overlap with ${overlap.label} ${overlap.year}. Adjust the dates and try again.`,
+      error:
+        "This is the current term and the new dates put it in the past. Make another term current first or adjust the dates.",
     };
   }
 
@@ -201,7 +171,7 @@ export async function updateTerm(
         opens: dates.opens,
         closes: dates.closes,
         nextTermStarts: dates.nextTermStarts,
-        status: deriveTermStatus(dates.opens, dates.closes),
+        status: nextStatus,
       },
     });
   } catch (error) {
@@ -318,7 +288,14 @@ export async function deleteTerm(formData: FormData) {
     where: { id, schoolId: school.id },
     include: {
       _count: {
-        select: { exams: true, feeStructures: true, charges: true, payments: true, timetables: true },
+        select: {
+          exams: true,
+          feeStructures: true,
+          charges: true,
+          payments: true,
+          ledgerEntries: true,
+          timetables: true,
+        },
       },
     },
   });
@@ -337,6 +314,7 @@ export async function deleteTerm(formData: FormData) {
     term._count.feeStructures +
     term._count.charges +
     term._count.payments +
+    term._count.ledgerEntries +
     term._count.timetables;
 
   if (linked > 0) {

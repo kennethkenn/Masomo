@@ -7,15 +7,22 @@ import {
   Home,
   Phone,
   Receipt,
+  RotateCcw,
   Trash2,
   UserRound,
 } from "lucide-react";
 import { requireCapability } from "@/lib/auth/guard";
 import { requireSchool } from "@/lib/data/school";
 import { db } from "@/lib/db";
-import { can, isScopedRole, requireModule, teacherScope } from "@/lib/rbac";
+import { can, isScopedRole, moduleEnabled, teacherScope } from "@/lib/rbac";
 import { formatDate, formatKES } from "@/lib/domain/format";
 import { gradeForScore } from "@/lib/domain/defaults";
+import { summarizeLedger } from "@/lib/domain/ledger";
+import {
+  ATTENDANCE_STATUS_LABELS,
+  ATTENDANCE_STATUS_TONES,
+  type AttendanceStatusValue,
+} from "@/lib/domain/attendance";
 import {
   STUDENT_STATUS_LABELS,
   STUDENT_STATUS_TONES,
@@ -62,17 +69,25 @@ export default async function StudentProfilePage({
   const query = await searchParams;
   const notice = noticeFor(query);
   const canManage = can(user.role, "students.manage");
+  const canViewFinance =
+    can(user.role, "finance.view") && moduleEnabled(school.modules, "FINANCE");
+  const canManageFinance =
+    can(user.role, "finance.manage") && moduleEnabled(school.modules, "FINANCE");
+  const canViewAttendance = can(user.role, "attendance.view");
 
-  const [student, paidAgg, bands, classes] = await Promise.all([
+  const [student, bands, classes] = await Promise.all([
     db.student.findFirst({
       where: { id, schoolId: school.id },
       include: {
         class: true,
-        charges: { include: { items: true, term: { select: { label: true, year: true } } } },
-        payments: {
-          orderBy: { paidAt: "desc" },
-          take: 6,
+        ledgerEntries: {
+          orderBy: { createdAt: "desc" },
           include: { term: { select: { label: true, year: true } } },
+        },
+        attendances: {
+          orderBy: { date: "desc" },
+          take: 5,
+          select: { id: true, date: true, status: true },
         },
         marks: {
           orderBy: { updatedAt: "desc" },
@@ -82,10 +97,11 @@ export default async function StudentProfilePage({
             subject: { select: { name: true, code: true } },
           },
         },
-        _count: { select: { marks: true, charges: true, payments: true } },
+        _count: {
+          select: { marks: true, charges: true, payments: true, ledgerEntries: true, attendances: true },
+        },
       },
     }),
-    db.payment.aggregate({ where: { studentId: id }, _sum: { amount: true } }),
     db.gradeBand.findMany({ where: { schoolId: school.id }, orderBy: { sortOrder: "asc" } }),
     db.schoolClass.findMany({
       where: { schoolId: school.id },
@@ -103,16 +119,22 @@ export default async function StudentProfilePage({
     }
   }
 
-  const charged = student.charges.reduce(
-    (total, charge) => total + charge.items.reduce((sum, item) => sum + item.amount, 0),
-    0,
-  );
-  const paid = paidAgg._sum.amount ?? 0;
-  const balance = charged - paid;
-  const paidPercent = charged > 0 ? Math.min(100, Math.round((paid / charged) * 100)) : 0;
+  const ledgerTotals = summarizeLedger(student.ledgerEntries);
+  const charged = ledgerTotals.charged;
+  const paid = ledgerTotals.netPaid;
+  const refunded = ledgerTotals.refunded;
+  const balance = ledgerTotals.balance;
+  const paidPercent = charged > 0 ? Math.min(100, Math.max(0, Math.round((paid / charged) * 100))) : 0;
   const rate = attendanceRate(student.attendancePresent, student.attendanceTotal);
   const statusTone = STUDENT_STATUS_TONES[student.status as StudentStatusValue];
-  const hasHistory = student._count.marks + student._count.charges + student._count.payments > 0;
+  const hasHistory =
+    student._count.marks +
+      student._count.charges +
+      student._count.payments +
+      student._count.ledgerEntries +
+      student._count.attendances >
+    0;
+  const recentLedger = student.ledgerEntries.slice(0, 8);
 
   return (
     <>
@@ -198,19 +220,35 @@ export default async function StudentProfilePage({
           <Card className="p-6">
             <SectionHeading
               title="Fees"
-              description="Charges raised and payments received for this learner."
+              description="Ledger charges, payments and reimbursements for this learner."
               action={
-                can(user.role, "finance.view") ? (
-                  <Link href="/finance" className="text-xs font-semibold text-brand hover:underline">
-                    Open finance
-                  </Link>
+                canViewFinance || canManageFinance ? (
+                  <div className="flex items-center gap-3">
+                    {canManageFinance ? (
+                      <Link
+                        href={`/finance/bill?student=${student.id}`}
+                        className="text-xs font-semibold text-brand hover:underline"
+                      >
+                        Bill learner
+                      </Link>
+                    ) : null}
+                    {canViewFinance ? (
+                      <Link
+                        href="/finance"
+                        className="text-xs font-semibold text-brand hover:underline"
+                      >
+                        Open finance
+                      </Link>
+                    ) : null}
+                  </div>
                 ) : null
               }
             />
-            <div className="mt-4 grid grid-cols-3 gap-px overflow-hidden rounded-md border border-line bg-line">
+            <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-4">
               {[
                 ["Charged", formatKES(charged)],
-                ["Paid", formatKES(paid)],
+                ["Paid (net)", formatKES(paid)],
+                ["Refunded", formatKES(refunded)],
                 ["Balance", formatKES(balance)],
               ].map(([label, value]) => (
                 <div key={label} className="bg-[var(--color-surface)] p-3.5">
@@ -223,32 +261,50 @@ export default async function StudentProfilePage({
             </div>
             <div className="mt-4">
               <div className="mb-1.5 flex items-center justify-between text-xs text-muted">
-                <span>Paid to date</span>
+                <span>Paid to date (net of refunds)</span>
                 <span className="tabular font-semibold text-ink">{paidPercent}%</span>
               </div>
               <ProgressBar value={paidPercent} tone={paidPercent >= 100 ? "success" : balance > 0 ? "warning" : "brand"} />
             </div>
 
-            {student.payments.length ? (
+            {recentLedger.length ? (
               <ul className="mt-4 divide-y divide-line text-xs">
-                {student.payments.map((payment) => (
-                  <li key={payment.id} className="flex items-center justify-between gap-3 py-2.5">
-                    <span className="inline-flex items-center gap-2 text-muted">
-                      <Receipt className="size-3.5" />
-                      <span>
-                        <span className="font-mono text-xs text-ink">{payment.receiptNo}</span>
+                {recentLedger.map((entry) => (
+                  <li key={entry.id} className="flex items-center justify-between gap-3 py-2.5">
+                    <span className="inline-flex min-w-0 items-center gap-2 text-muted">
+                      {entry.type === "REFUND" ? (
+                        <RotateCcw className="size-3.5 shrink-0" />
+                      ) : (
+                        <Receipt className="size-3.5 shrink-0" />
+                      )}
+                      <span className="min-w-0">
+                        <span className="block truncate text-xs font-medium text-ink">
+                          {entry.description || (entry.type === "CHARGE" ? "Fee charge" : entry.type === "PAYMENT" ? "Fee payment" : "Refund")}
+                        </span>
                         <span className="block text-xs text-muted">
-                          {payment.term.label} {payment.term.year} · {payment.method}
+                          {entry.term.label} {entry.term.year} · {formatDate(entry.createdAt)}
+                          {entry.receiptNo ? ` · ${entry.receiptNo}` : ""}
+                          {entry.type === "CHARGE" ? " · Charge" : entry.type === "REFUND" ? " · Refund" : " · Payment"}
                         </span>
                       </span>
                     </span>
-                    <span className="tabular font-semibold text-ink">{formatKES(payment.amount)}</span>
+                    <span
+                      className={`tabular shrink-0 font-semibold ${
+                        entry.type === "PAYMENT"
+                          ? "text-success"
+                          : entry.type === "REFUND"
+                            ? "text-amber-700 dark:text-amber-400"
+                            : "text-ink"
+                      }`}
+                    >
+                      {formatKES(entry.amount)}
+                    </span>
                   </li>
                 ))}
               </ul>
             ) : (
               <p className="mt-4 rounded-md bg-canvas/60 px-3 py-2.5 text-xs text-muted">
-                No payments recorded yet.
+                No fee ledger entries recorded yet.
               </p>
             )}
           </Card>
@@ -342,7 +398,20 @@ export default async function StudentProfilePage({
           </Card>
 
           <Card className="p-6">
-            <SectionHeading title="Attendance" description="Recorded days this term." />
+            <SectionHeading
+              title="Attendance"
+              description="Recorded school days."
+              action={
+                canViewAttendance && student.classId ? (
+                  <Link
+                    href={`/attendance?classId=${student.classId}`}
+                    className="text-xs font-semibold text-brand hover:underline"
+                  >
+                    Open register
+                  </Link>
+                ) : null
+              }
+            />
             <div className="mt-4 flex items-end justify-between">
               <div>
                 <p className="tabular text-3xl font-semibold">{rate === null ? "—" : `${rate}%`}</p>
@@ -353,6 +422,23 @@ export default async function StudentProfilePage({
               <CalendarDays className="size-5 text-muted" />
             </div>
             <ProgressBar value={rate ?? 0} tone={rate !== null && rate < 80 ? "warning" : "success"} className="mt-4" />
+            {student.attendances.length ? (
+              <ul className="mt-4 divide-y divide-line text-xs">
+                {student.attendances.map((record) => {
+                  const status = record.status as AttendanceStatusValue;
+                  return (
+                    <li key={record.id} className="flex items-center justify-between gap-3 py-1.5">
+                      <span className="text-muted">{formatDate(record.date)}</span>
+                      <Badge tone={ATTENDANCE_STATUS_TONES[status]}>
+                        {ATTENDANCE_STATUS_LABELS[status]}
+                      </Badge>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="mt-4 text-xs text-muted">No attendance recorded yet.</p>
+            )}
           </Card>
 
           <Card className="p-6">
@@ -381,7 +467,8 @@ export default async function StudentProfilePage({
               <SectionHeading title="Delete record" description="Only for learners with no history." />
               {hasHistory ? (
                 <p className="mt-3 rounded-md bg-[var(--bs-warning-bg-subtle)] px-3 py-2.5 text-xs leading-5 text-[var(--bs-warning-text-emphasis)]">
-                  This learner has marks or fee records. Change their status instead of deleting.
+                  This learner has marks, fee or attendance records. Change their status instead of
+                  deleting.
                 </p>
               ) : (
                 <details className="mt-3 rounded-md border border-line bg-canvas/60 px-3 py-2.5">

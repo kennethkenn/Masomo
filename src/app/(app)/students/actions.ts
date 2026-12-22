@@ -227,15 +227,24 @@ export async function deleteStudent(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const student = await db.student.findFirst({
     where: { id, schoolId: school.id },
-    include: { _count: { select: { marks: true, charges: true, payments: true } } },
+    include: {
+      _count: {
+        select: { marks: true, charges: true, payments: true, ledgerEntries: true, attendances: true },
+      },
+    },
   });
   if (!student) redirect("/students?error=Learner%20not%20found.");
 
-  const linked = student._count.marks + student._count.charges + student._count.payments;
+  const linked =
+    student._count.marks +
+    student._count.charges +
+    student._count.payments +
+    student._count.ledgerEntries +
+    student._count.attendances;
   if (linked > 0) {
     redirect(
       `/students/${id}?error=${encodeURIComponent(
-        "This learner has marks or fee records attached. Change their status instead of deleting the record.",
+        "This learner has marks, fee or attendance records attached. Change their status instead of deleting the record.",
       )}`,
     );
   }

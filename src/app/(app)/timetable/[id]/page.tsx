@@ -9,6 +9,8 @@ import { can, requireModule, teacherScope } from "@/lib/rbac";
 import { TEACHING_PERIODS, WEEKDAYS } from "@/lib/domain/defaults";
 import { findSlotClashes } from "@/lib/domain/timetable";
 import { Alert, Badge, Button, Card, PageHeader, Select, buttonStyles } from "@/components/ui";
+import { PrintButton } from "@/components/print-button";
+import { ReportFooter, ReportHeader, ReportSheet } from "@/components/report-document";
 import { deleteTimetable, publishTimetable } from "./actions";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -128,9 +130,18 @@ export default async function TimetableDetailPage({
       : selectedTeacher?.name || "Teacher";
   const showClassInCell = activeView === "teacher" && !selectedClassId;
   const showTeacherInCell = activeView === "class";
+  const viewLabel =
+    activeView === "class"
+      ? `Class · ${selectedClass?.name ?? "—"}`
+      : `Teacher · ${selectedTeacher?.name ?? "—"}`;
+  const printTitle =
+    activeView === "class"
+      ? `Class timetable — ${selectedClass?.name ?? "Class"}`
+      : `Teacher timetable — ${selectedTeacher?.name ?? "Teacher"}`;
 
   return (
     <>
+      <div className="no-print">
       <PageHeader
         title={isTeacher ? "Timetable" : `Timetable v${timetable.version}`}
         description={
@@ -144,27 +155,30 @@ export default async function TimetableDetailPage({
           </Badge>
         }
         actions={
-          canManage ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {timetable.status === "DRAFT" ? (
-                <form action={publishTimetable}>
+          <div className="flex flex-wrap items-center gap-2">
+            <PrintButton label="Print timetable" variant="secondary" />
+            {canManage ? (
+              <>
+                {timetable.status === "DRAFT" ? (
+                  <form action={publishTimetable}>
+                    <input type="hidden" name="id" value={timetable.id} />
+                    <Button type="submit" variant="primary">
+                      <FileCheck className="size-3.5" /> Publish
+                    </Button>
+                  </form>
+                ) : null}
+                <form action={deleteTimetable}>
                   <input type="hidden" name="id" value={timetable.id} />
-                  <Button type="submit" variant="primary">
-                    <FileCheck className="size-3.5" /> Publish
+                  <Button type="submit" variant="ghost" className="text-danger hover:text-danger">
+                    <Trash2 className="size-3.5" /> Delete
                   </Button>
                 </form>
-              ) : null}
-              <form action={deleteTimetable}>
-                <input type="hidden" name="id" value={timetable.id} />
-                <Button type="submit" variant="ghost" className="text-danger hover:text-danger">
-                  <Trash2 className="size-3.5" /> Delete
-                </Button>
-              </form>
-              <Link href="/timetable/new" className={buttonStyles("secondary")}>
-                <Plus className="size-3.5" /> New version
-              </Link>
-            </div>
-          ) : null
+                <Link href="/timetable/new" className={buttonStyles("secondary")}>
+                  <Plus className="size-3.5" /> New version
+                </Link>
+              </>
+            ) : null}
+          </div>
         }
       />
 
@@ -350,6 +364,100 @@ export default async function TimetableDetailPage({
           </table>
         </div>
       </Card>
+      </div>
+
+      <div className="print-only">
+        <div className="sheet-wrap">
+          <ReportSheet orientation="landscape">
+            <ReportHeader
+              school={school}
+              title={printTitle}
+              subtitle={`${timetable.term.label} ${timetable.term.year} · Version ${timetable.version}`}
+              details={[
+                { label: "Term", value: `${timetable.term.label} ${timetable.term.year}` },
+                { label: "View", value: viewLabel },
+                { label: "Status", value: timetable.status === "PUBLISHED" ? "Published" : "Draft" },
+                { label: "Lessons", value: String(filteredLessons.length) },
+              ]}
+            />
+
+            {filteredLessons.length ? (
+              <table className="doc-table doc-timetable">
+                <thead>
+                  <tr>
+                    <th style={{ width: "13mm" }}>Period</th>
+                    {WEEKDAYS.map((dayName) => (
+                      <th key={dayName}>{dayName}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visiblePeriods.map((periodInfo) => {
+                    const breakLabel = BREAK_AFTER[periodInfo.period];
+                    const nextVisible = visiblePeriods.some(
+                      (period) => period.period === periodInfo.period + 1,
+                    );
+                    return (
+                      <Fragment key={periodInfo.period}>
+                        <tr>
+                          <td className="doc-period">
+                            <strong>{periodInfo.label}</strong>
+                            <span>
+                              {periodInfo.start}–{periodInfo.end}
+                            </span>
+                          </td>
+                          {WEEKDAYS.map((_, dayIndex) => {
+                            const lessonsHere = filteredLessons.filter(
+                              (lesson) =>
+                                lesson.day === dayIndex &&
+                                periodInfo.period >= lesson.period &&
+                                periodInfo.period <
+                                  lesson.period + Math.max(1, lesson.length),
+                            );
+                            return (
+                              <td key={dayIndex}>
+                                {lessonsHere.map((lesson) => (
+                                  <div
+                                    key={lesson.id}
+                                    className="doc-lesson"
+                                    style={{
+                                      backgroundColor: lesson.subject.colorBg || "#f3f4f6",
+                                      color: lesson.subject.colorFg || "#111827",
+                                    }}
+                                  >
+                                    <strong>{lesson.subject.name}</strong>
+                                    {showTeacherInCell ? <span>{lesson.teacher.name}</span> : null}
+                                    {showClassInCell ? <span>{lesson.class.name}</span> : null}
+                                    {lesson.room ? <span>{lesson.room}</span> : null}
+                                  </div>
+                                ))}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                        {breakLabel && nextVisible ? (
+                          <tr className="doc-break">
+                            <td colSpan={6}>{breakLabel}</td>
+                          </tr>
+                        ) : null}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            ) : (
+              <p className="doc-empty">No lessons scheduled for this view.</p>
+            )}
+
+            <p className="doc-note">
+              {activeView === "class"
+                ? "Subject, teacher and room allocations for the selected class."
+                : "Teaching schedule for the selected teacher, grouped by period and day."}
+            </p>
+            <ReportFooter schoolName={school.name} />
+          </ReportSheet>
+        </div>
+      </div>
     </>
   );
 }

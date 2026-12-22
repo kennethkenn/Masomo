@@ -6,6 +6,16 @@ export type Capability =
   | "dashboard.view"
   | "students.view"
   | "students.manage"
+  | "attendance.view"
+  | "attendance.manage"
+  | "discipline.view"
+  | "discipline.manage"
+  | "lessonplans.view"
+  | "lessonplans.manage"
+  | "inventory.view"
+  | "inventory.manage"
+  | "communication.view"
+  | "communication.manage"
   | "staff.view"
   | "staff.manage"
   | "accounts.manage"
@@ -48,6 +58,16 @@ export const ROLE_CAPABILITIES: Record<Role, Capability[]> = {
     "dashboard.view",
     "students.view",
     "students.manage",
+    "attendance.view",
+    "attendance.manage",
+    "discipline.view",
+    "discipline.manage",
+    "lessonplans.view",
+    "lessonplans.manage",
+    "inventory.view",
+    "inventory.manage",
+    "communication.view",
+    "communication.manage",
     "staff.view",
     "staff.manage",
     "accounts.manage",
@@ -72,6 +92,15 @@ export const ROLE_CAPABILITIES: Record<Role, Capability[]> = {
   DOS: [
     "dashboard.view",
     "students.view",
+    "attendance.view",
+    "attendance.manage",
+    "discipline.view",
+    "discipline.manage",
+    "lessonplans.view",
+    "lessonplans.manage",
+    "inventory.view",
+    "communication.view",
+    "communication.manage",
     "staff.view",
     "terms.manage",
     "settings.view",
@@ -89,6 +118,10 @@ export const ROLE_CAPABILITIES: Record<Role, Capability[]> = {
   BURSAR: [
     "dashboard.view",
     "students.view",
+    "inventory.view",
+    "inventory.manage",
+    "communication.view",
+    "communication.manage",
     "finance.view",
     "finance.manage",
     "reports.view",
@@ -99,6 +132,14 @@ export const ROLE_CAPABILITIES: Record<Role, Capability[]> = {
   TEACHER: [
     "dashboard.view",
     "students.view",
+    "attendance.view",
+    "attendance.manage",
+    "discipline.view",
+    "discipline.manage",
+    "lessonplans.view",
+    "lessonplans.manage",
+    "communication.view",
+    "communication.manage",
     "exams.view",
     "exams.manage",
     "marks.enter",

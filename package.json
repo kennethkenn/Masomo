@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
-    "theme:sync": "node scripts/sync-theme.mjs"
+    "theme:sync": "node scripts/sync-theme.mjs",
+    "ledger:backfill": "node scripts/backfill-ledger.mjs",
+    "mock:seed": "node scripts/seed-mock.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

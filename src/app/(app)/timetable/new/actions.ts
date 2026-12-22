@@ -179,7 +179,10 @@ export async function generateTimetable(
         version,
         status: "DRAFT",
         score,
-        conflicts: conflicts.length > 0 ? (conflicts as Prisma.InputJsonValue) : Prisma.DbNull,
+        conflicts:
+          conflicts.length > 0
+            ? (conflicts as unknown as Prisma.InputJsonValue)
+            : Prisma.DbNull,
         lessons: {
           create: scheduledLessons.map((l) => ({
             classId: l.classId,

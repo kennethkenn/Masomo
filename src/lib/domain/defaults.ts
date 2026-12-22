@@ -63,10 +63,38 @@ export const TEACHING_PERIODS = [
 
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
+/** Compares calendar dates in UTC so the closing date is inclusive all day. */
 export function deriveTermStatus(opens: Date, closes: Date, now = new Date()) {
-  if (now < opens) return "UPCOMING" as const;
-  if (now > closes) return "CLOSED" as const;
+  const day = (date: Date) =>
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+  const today = day(now);
+  const opensDay = day(opens);
+  const closesDay = day(closes);
+  if (today < opensDay) return "UPCOMING" as const;
+  if (today > closesDay) return "CLOSED" as const;
   return "ACTIVE" as const;
+}
+
+export const EXAM_STATUS_FLOW: Record<string, string[]> = {
+  DRAFT: ["OPEN"],
+  OPEN: ["LOCKED"],
+  LOCKED: ["OPEN", "PUBLISHED"],
+  PUBLISHED: ["LOCKED"],
+};
+
+export const EXAM_STATUS_LABELS: Record<string, string> = {
+  DRAFT: "Draft",
+  OPEN: "Open",
+  LOCKED: "Closed",
+  PUBLISHED: "Published",
+};
+
+export function examStatusLabel(status: string) {
+  return EXAM_STATUS_LABELS[status] ?? status.charAt(0) + status.slice(1).toLowerCase();
+}
+
+export function canTransitionExamStatus(from: string, to: string) {
+  return (EXAM_STATUS_FLOW[from] ?? []).includes(to);
 }
 
 export function gradeForScore(

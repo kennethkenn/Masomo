@@ -65,6 +65,62 @@ enum PaymentMethod {
   BANK
 }
 
+enum LedgerEntryType {
+  CHARGE
+  PAYMENT
+  REFUND
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum DisciplineSeverity {
+  MINOR
+  MODERATE
+  SERIOUS
+}
+
+enum DisciplineStatus {
+  OPEN
+  RESOLVED
+}
+
+enum LessonPlanStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+}
+
+enum InventoryCondition {
+  NEW
+  GOOD
+  FAIR
+  POOR
+  DAMAGED
+}
+
+enum CommunicationAudience {
+  ALL
+  CLASS
+  STUDENT
+}
+
+enum CommunicationChannel {
+  SMS
+  EMAIL
+  CALL
+  IN_APP
+}
+
+enum CommunicationStatus {
+  DRAFT
+  SENT
+}
+
 enum FeeCategory {
   DAY
   BOARDER
@@ -115,7 +171,13 @@ model School {
   feeStructures FeeStructure[]
   charges       Charge[]
   payments      Payment[]
+  ledgerEntries LedgerEntry[]
   timetables    Timetable[]
+  attendances   Attendance[]
+  disciplineRecords DisciplineRecord[]
+  lessonPlans   LessonPlan[]
+  inventoryItems InventoryItem[]
+  communications ParentCommunication[]
   audits        AuditLog[]
   modules       ModuleToggle[]
   gradeBands    GradeBand[]
@@ -141,6 +203,10 @@ model User {
 
   sessions          Session[]
   paymentsRecorded  Payment[]  @relation("PaymentRecorder")
+  ledgerEntries     LedgerEntry[] @relation("LedgerRecorder")
+  attendances       Attendance[] @relation("AttendanceRecorder")
+  disciplineRecords DisciplineRecord[] @relation("DisciplineReporter")
+  communications    ParentCommunication[] @relation("CommunicationSender")
   audits            AuditLog[] @relation("AuditActor")
 
   @@unique([schoolId, email])
@@ -182,6 +248,7 @@ model StaffMember {
   classes           StaffClass[]
   allocations       Allocation[]
   lessons           Lesson[]
+  lessonPlans       LessonPlan[]
   classTeacherOf    SchoolClass[] @relation("ClassTeacher")
 
   @@index([schoolId])
@@ -223,7 +290,10 @@ model SchoolClass {
   staffAssignments StaffClass[]
   allocations      Allocation[]
   lessons          Lesson[]
+  lessonPlans      LessonPlan[]
   feeStructures    FeeStructure[]
+  attendances      Attendance[]
+  communications   ParentCommunication[]
 
   @@unique([schoolId, name])
   @@index([schoolId])
@@ -245,6 +315,7 @@ model Subject {
   allocations Allocation[]
   marks       Mark[]
   lessons     Lesson[]
+  lessonPlans LessonPlan[]
 
   @@unique([schoolId, code])
   @@index([schoolId])
@@ -268,7 +339,9 @@ model Term {
   feeStructures FeeStructure[]
   charges       Charge[]
   payments      Payment[]
+  ledgerEntries LedgerEntry[]
   timetables    Timetable[]
+  lessonPlans   LessonPlan[]
 
   @@unique([schoolId, year, label])
   @@index([schoolId, isActive])
@@ -295,9 +368,13 @@ model Student {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
-  marks    Mark[]
-  charges  Charge[]
-  payments Payment[]
+  marks         Mark[]
+  charges       Charge[]
+  payments      Payment[]
+  ledgerEntries LedgerEntry[]
+  attendances   Attendance[]
+  disciplineRecords DisciplineRecord[]
+  communications ParentCommunication[]
 
   @@unique([schoolId, admNo])
   @@index([schoolId, classId])
@@ -398,7 +475,8 @@ model Charge {
   term      Term     @relation(fields: [termId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
-  items ChargeItem[]
+  items         ChargeItem[]
+  ledgerEntries LedgerEntry[]
 
   @@unique([studentId, termId])
   @@index([schoolId, termId])
@@ -429,9 +507,62 @@ model Payment {
   recordedBy   User?         @relation("PaymentRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
   createdAt    DateTime      @default(now())
 
+  ledgerEntries LedgerEntry[]
+
   @@unique([schoolId, receiptNo])
   @@index([schoolId, termId])
   @@index([studentId])
+}
+
+/// Append-only finance ledger. Never update or delete rows here: post a REFUND or
+/// another compensating entry instead so the audit trail stays intact.
+model LedgerEntry {
+  id           String          @id @default(cuid())
+  schoolId     String
+  school       School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  studentId    String
+  student      Student         @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  termId       String
+  term         Term            @relation(fields: [termId], references: [id], onDelete: Restrict)
+  type         LedgerEntryType
+  amount       Int
+  description  String          @default("")
+  receiptNo    String          @default("")
+  reference    String          @default("")
+  paymentId    String?
+  payment      Payment?        @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  chargeId     String?
+  charge       Charge?         @relation(fields: [chargeId], references: [id], onDelete: Restrict)
+  recordedById String?
+  recordedBy   User?           @relation("LedgerRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime        @default(now())
+
+  @@index([schoolId, termId, type])
+  @@index([schoolId, createdAt])
+  @@index([studentId, termId])
+  @@index([paymentId])
+  @@index([chargeId])
+}
+
+model Attendance {
+  id           String           @id @default(cuid())
+  schoolId     String
+  school       School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  studentId    String
+  student      Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classId      String?
+  class        SchoolClass?     @relation(fields: [classId], references: [id], onDelete: SetNull)
+  date         DateTime         @db.Date
+  status       AttendanceStatus @default(PRESENT)
+  note         String           @default("")
+  recordedById String?
+  recordedBy   User?            @relation("AttendanceRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@unique([studentId, date])
+  @@index([schoolId, date])
+  @@index([schoolId, classId, date])
 }
 
 model Timetable {
@@ -471,6 +602,101 @@ model Lesson {
 
   @@index([timetableId, classId])
   @@index([timetableId, teacherId])
+}
+
+model DisciplineRecord {
+  id            String              @id @default(cuid())
+  schoolId      String
+  school        School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  studentId     String
+  student       Student             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  incidentDate  DateTime            @db.Date
+  category      String
+  severity      DisciplineSeverity  @default(MINOR)
+  description   String
+  actionTaken   String              @default("")
+  status        DisciplineStatus    @default(OPEN)
+  reportedById  String?
+  reportedBy    User?               @relation("DisciplineReporter", fields: [reportedById], references: [id], onDelete: SetNull)
+  resolvedAt    DateTime?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@index([schoolId, incidentDate])
+  @@index([schoolId, status])
+  @@index([studentId])
+}
+
+model LessonPlan {
+  id          String            @id @default(cuid())
+  schoolId    String
+  school      School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  termId      String
+  term        Term              @relation(fields: [termId], references: [id], onDelete: Cascade)
+  classId     String
+  class       SchoolClass       @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subjectId   String
+  subject     Subject           @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teacherId   String
+  teacher     StaffMember       @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  week        Int
+  title       String
+  objectives  String            @default("")
+  activities  String            @default("")
+  resources   String            @default("")
+  status      LessonPlanStatus  @default(DRAFT)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([schoolId, termId])
+  @@index([teacherId])
+  @@index([classId, subjectId])
+}
+
+model InventoryItem {
+  id            String             @id @default(cuid())
+  schoolId      String
+  school        School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  code          String
+  name          String
+  category      String             @default("General")
+  quantity      Int                @default(0)
+  unit          String             @default("pcs")
+  location      String             @default("")
+  condition     InventoryCondition @default(GOOD)
+  unitCost      Int                @default(0)
+  custodian     String             @default("")
+  notes         String             @default("")
+  lastCheckedAt DateTime?          @db.Date
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  @@unique([schoolId, code])
+  @@index([schoolId, category])
+}
+
+model ParentCommunication {
+  id             String                @id @default(cuid())
+  schoolId       String
+  school         School                @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  studentId      String?
+  student        Student?              @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  classId        String?
+  class          SchoolClass?          @relation(fields: [classId], references: [id], onDelete: SetNull)
+  audience       CommunicationAudience @default(STUDENT)
+  channel        CommunicationChannel  @default(SMS)
+  subject        String
+  body           String
+  status         CommunicationStatus   @default(SENT)
+  recipientCount Int                   @default(1)
+  sentAt         DateTime?
+  createdById    String?
+  createdBy      User?                 @relation("CommunicationSender", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime              @default(now())
+
+  @@index([schoolId, createdAt])
+  @@index([studentId])
+  @@index([classId])
 }
 
 model AuditLog {

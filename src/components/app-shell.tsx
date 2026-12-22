@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
+  CalendarCheck2,
   CalendarDays,
   CalendarRange,
   ChevronDown,
@@ -41,6 +42,7 @@ interface NavItem {
 const NAV: NavItem[] = [
   { href: "/", label: "Overview", icon: LayoutDashboard, capability: "dashboard.view", section: "Main", exact: true },
   { href: "/students", label: "Students", icon: Users, capability: "students.view", section: "Main" },
+  { href: "/attendance", label: "Attendance", icon: CalendarCheck2, capability: "attendance.view", section: "Main" },
   { href: "/exams", label: "Exams", icon: ClipboardCheck, capability: "exams.view", section: "Main", module: "EXAMS" },
   { href: "/finance", label: "Finance", icon: Wallet, capability: "finance.view", section: "Main", module: "FINANCE" },
   { href: "/timetable", label: "Timetable", icon: CalendarDays, capability: "timetable.view", section: "Main", module: "TIMETABLE" },
@@ -64,6 +66,7 @@ const SUBPAGE_LABELS: Record<string, string> = {
   "/exams/new": "New exam",
   "/exams": "Exam",
   "/finance/collect": "Collect payment",
+  "/finance/bill": "Bill individual learner",
   "/finance/structure": "Fee structures",
   "/timetable/new": "Generate",
   "/timetable": "Schedule",
@@ -243,12 +246,12 @@ export function AppShell({
       }
     >
       <div className="flex min-h-screen">
-        <aside className="app-sidebar fixed inset-y-0 left-0 z-30 hidden w-[232px] lg:block">
+        <aside className="app-sidebar no-print fixed inset-y-0 left-0 z-30 hidden w-[232px] lg:block">
           {sidebar()}
         </aside>
 
         {mobileOpen ? (
-          <div className="fixed inset-0 z-50 lg:hidden">
+          <div className="no-print fixed inset-0 z-50 lg:hidden">
             <button
               type="button"
               className="absolute inset-0 h-full w-full cursor-default bg-black/50"
@@ -261,8 +264,8 @@ export function AppShell({
           </div>
         ) : null}
 
-        <div className="flex min-w-0 flex-1 flex-col lg:pl-[232px]">
-          <header className="sticky top-0 z-20 border-b border-line bg-[var(--color-surface)]">
+        <div className="app-content flex min-w-0 flex-1 flex-col lg:pl-[232px]">
+          <header className="no-print sticky top-0 z-20 border-b border-line bg-[var(--color-surface)]">
             <div className="flex h-14 items-center gap-3 px-4 sm:px-6 lg:px-8">
               <button
                 type="button"
@@ -352,7 +355,7 @@ export function AppShell({
           {user.mustChangePassword ? (
             <div
               role="alert"
-              className="alert alert-warning mb-0 rounded-none border-x-0 border-t-0 px-4 py-2 text-center text-xs"
+              className="no-print alert alert-warning mb-0 rounded-none border-x-0 border-t-0 px-4 py-2 text-center text-xs"
             >
               You are using a temporary password.{" "}
               <Link href="/account" className="font-semibold underline">
@@ -362,7 +365,7 @@ export function AppShell({
             </div>
           ) : null}
 
-          <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          <main className="app-main mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
             {children}
           </main>
         </div>
@@ -411,7 +414,7 @@ function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-[1080] flex items-start justify-center px-4 pt-[12vh]"
+      className="no-print fixed inset-0 z-[1080] flex items-start justify-center px-4 pt-[12vh]"
       role="dialog"
       aria-modal="true"
       aria-label="Search pages"

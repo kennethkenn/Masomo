@@ -634,6 +634,341 @@ html {
 
 /* ---------- Print documents ---------- */
 
+.print-only {
+  display: none;
+}
+
+.doc-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--brand, #1f5c4a);
+}
+
+.doc-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.doc-school {
+  color: #111827;
+  font-size: 14pt;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.doc-meta {
+  flex-shrink: 0;
+  color: #374151;
+  font-size: 8.5pt;
+  line-height: 1.55;
+  text-align: right;
+}
+
+.doc-meta span {
+  margin-right: 4px;
+  color: #6b7280;
+  font-size: 7.5pt;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.doc-muted {
+  color: #6b7280;
+  font-size: 8.5pt;
+}
+
+.doc-motto {
+  margin-top: 2px;
+  color: var(--brand, #1f5c4a);
+  font-size: 8.5pt;
+  font-style: italic;
+}
+
+.doc-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0 10px;
+}
+
+.doc-title {
+  color: #111827;
+  font-size: 13pt;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.doc-subtitle {
+  color: #4b5563;
+  font-size: 9.5pt;
+  text-align: right;
+}
+
+.doc-section-title {
+  margin: 14px 0 6px;
+  color: #111827;
+  font-size: 10pt;
+  font-weight: 700;
+}
+
+.doc-learner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 18px;
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  background: #f9fafb;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+}
+
+.doc-learner-name {
+  color: #111827;
+  font-size: 12pt;
+  font-weight: 700;
+}
+
+.doc-learner-meta {
+  color: #4b5563;
+  font-size: 8.5pt;
+}
+
+.doc-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: #111827;
+  font-size: 9pt;
+}
+
+.doc-table thead {
+  display: table-header-group;
+}
+
+.doc-table tr {
+  break-inside: avoid;
+}
+
+.doc-table th {
+  padding: 5px 6px;
+  border-bottom: 1.5px solid #111827;
+  color: #374151;
+  font-size: 7.5pt;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.doc-table td {
+  padding: 5px 6px;
+  border-bottom: 1px solid #d1d5db;
+  vertical-align: top;
+}
+
+.doc-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-table tfoot td {
+  padding-top: 6px;
+  border-top: 1.5px solid #111827;
+  border-bottom: 0;
+  font-weight: 700;
+}
+
+.doc-table .num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.doc-table .doc-sub {
+  display: block;
+  margin-top: 1px;
+  color: #6b7280;
+  font-size: 7.5pt;
+}
+
+.doc-table .doc-balance-due {
+  color: #b42318;
+  font-weight: 600;
+}
+
+.doc-table .doc-balance-clear {
+  color: #166534;
+  font-weight: 600;
+}
+
+.doc-table.doc-timetable {
+  table-layout: fixed;
+  font-size: 8pt;
+}
+
+.doc-table.doc-timetable th,
+.doc-table.doc-timetable td {
+  border: 1px solid #d1d5db;
+  padding: 3px 4px;
+  vertical-align: top;
+}
+
+.doc-table.doc-timetable th {
+  background: #f3f4f6;
+  border-bottom: 1.5px solid #111827;
+  color: #374151;
+  font-size: 7.5pt;
+  text-align: center;
+}
+
+.doc-table.doc-timetable tbody tr:last-child td {
+  border-bottom: 1px solid #d1d5db;
+}
+
+.doc-timetable .doc-period {
+  width: 13mm;
+  background: #f9fafb;
+  text-align: center;
+}
+
+.doc-timetable .doc-period strong {
+  display: block;
+  color: #111827;
+  font-size: 8pt;
+  line-height: 1.2;
+}
+
+.doc-timetable .doc-period span {
+  display: block;
+  margin-top: 1px;
+  color: #6b7280;
+  font-size: 6.5pt;
+}
+
+.doc-timetable .doc-lesson {
+  margin-bottom: 2px;
+  padding: 2px 4px;
+  border-radius: 2px;
+  background: #eef2f6;
+  color: #111827;
+  break-inside: avoid;
+}
+
+.doc-timetable .doc-lesson:last-child {
+  margin-bottom: 0;
+}
+
+.doc-timetable .doc-lesson strong {
+  display: block;
+  font-size: 7.5pt;
+  line-height: 1.2;
+}
+
+.doc-timetable .doc-lesson span {
+  display: block;
+  margin-top: 1px;
+  color: #4b5563;
+  font-size: 6.5pt;
+  line-height: 1.2;
+}
+
+.doc-timetable .doc-break td {
+  padding: 2px 4px;
+  background: #f9fafb;
+  color: #6b7280;
+  font-size: 6.5pt;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.doc-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.doc-kpi {
+  padding: 7px 9px;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+}
+
+.doc-kpi-label {
+  color: #6b7280;
+  font-size: 7.5pt;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.doc-kpi-value {
+  margin-top: 3px;
+  color: #111827;
+  font-size: 12pt;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.doc-kpi-hint {
+  margin-top: 2px;
+  color: #6b7280;
+  font-size: 7.5pt;
+}
+
+.doc-note {
+  margin-top: 10px;
+  color: #4b5563;
+  font-size: 8.5pt;
+}
+
+.doc-empty {
+  padding: 18px 10px;
+  border: 1px dashed #9ca3af;
+  border-radius: 4px;
+  color: #6b7280;
+  font-size: 9pt;
+  text-align: center;
+}
+
+.doc-signatures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 36px;
+  margin-top: 28px;
+  color: #4b5563;
+  font-size: 8.5pt;
+}
+
+.doc-signature-line {
+  margin-top: 28px;
+  padding-top: 4px;
+  border-top: 1px solid #9ca3af;
+}
+
+.doc-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 6px;
+  border-top: 1px solid #d1d5db;
+  color: #6b7280;
+  font-size: 7.5pt;
+}
+
 .sheet-wrap {
   padding: 24px 16px 48px;
   overflow-x: auto;
@@ -696,11 +1031,65 @@ html {
 @media print {
   html,
   body {
-    background: white !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  /* Always print paper documents in light ink, even when the app is in dark mode. */
+  html.dark {
+    color-scheme: light;
+    --color-ink: #111827;
+    --color-muted: #667085;
+    --color-line: #e4e7ec;
+    --color-canvas: #ffffff;
+    --color-surface: #ffffff;
+    --tone-success-bg: #eef7f1;
+    --tone-success-fg: #166534;
+    --tone-success-bd: #cce7d5;
+    --tone-warning-bg: #fef6e7;
+    --tone-warning-fg: #92400e;
+    --tone-warning-bd: #f5deb3;
+    --tone-danger-bg: #fdf0ef;
+    --tone-danger-fg: #991b1b;
+    --tone-danger-bd: #f5c9c6;
+    --tone-info-bg: #eff5fc;
+    --tone-info-fg: #1e4b85;
+    --tone-info-bd: #cbddf5;
+    --tone-neutral-bg: #f3f4f6;
+    --tone-neutral-fg: #4b5563;
+    --tone-neutral-bd: #e5e7eb;
+    --bs-body-bg: #ffffff;
+    --bs-body-color: #111827;
+    --bs-border-color: #d1d5db;
   }
 
   .no-print {
     display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .app-content {
+    padding-left: 0 !important;
+  }
+
+  .app-main {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .table-responsive {
+    overflow: visible !important;
+  }
+
+  .card {
+    background: #ffffff !important;
+    border-color: #d1d5db !important;
+    box-shadow: none !important;
   }
 
   .sheet-wrap {
@@ -713,20 +1102,20 @@ html {
     box-shadow: none;
     width: auto;
     min-height: 0;
-    padding: 14mm;
+    padding: 0;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
 
   .sheet-a5 {
-    width: 210mm;
-    height: 148mm;
-    padding: 10mm;
+    width: auto;
+    height: auto;
+    padding: 0;
   }
 
   .sheet-landscape {
-    width: 297mm;
-    height: 210mm;
+    width: auto;
+    height: auto;
   }
 
   .page-break {
@@ -738,22 +1127,27 @@ html {
   }
 }
 
+@page {
+  size: A4 portrait;
+  margin: 14mm;
+}
+
 @page a4 {
   size: A4 portrait;
-  margin: 0;
+  margin: 14mm;
 }
 
 @page a4landscape {
   size: A4 landscape;
-  margin: 0;
+  margin: 10mm;
 }
 
 @page a5 {
   size: A5 landscape;
-  margin: 0;
+  margin: 10mm;
 }
 
-@media (max-width: 900px) {
+@media screen and (max-width: 900px) {
   .sheet,
   .sheet-a5,
   .sheet-landscape {
