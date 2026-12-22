@@ -1,0 +1,28 @@
+<svg
+    xmlns="http://www.w3.org/2000/svg" width="900" height="270" viewBox="0 0 900 270" role="img" aria-labelledby="title desc">
+    <title id="title">Example combined weighted report</title>
+    <desc id="desc">Sample table of assessment category numbers and the weighted result for each subject.</desc>
+    <defs>
+        <style>.bg{fill:#f4f7f5}.panel{fill:#fff;stroke:#d9e4dd;stroke-width:2}.head{fill:#edf3ef}.title{font:700 14px Arial,sans-serif;fill:#53645d}.text{font:14px Arial,sans-serif;fill:#173c32}.num{font:700 14px Arial,sans-serif;fill:#173c32}.weighted{font:700 14px Arial,sans-serif;fill:#1f5c4a}.line{stroke:#e2e9e4;stroke-width:1}</style>
+    </defs>
+    <rect class="bg" width="900" height="270" rx="24"/>
+    <rect class="panel" x="30" y="25" width="840" height="220" rx="14"/>
+    <path class="head" d="M44 25H856a14 14 0 0 1 14 14v38H30V39a14 14 0 0 1 14-14Z"/>
+    <text class="title" x="60" y="60">SUBJECT</text>
+    <text class="title" x="460" y="60" text-anchor="end">MID-TERM</text>
+    <text class="title" x="610" y="60" text-anchor="end">END-TERM</text>
+    <text class="title" x="790" y="60" text-anchor="end">WEIGHTED</text>
+    <path class="line" d="M30 78H870M30 132H870M30 186H870"/>
+    <text class="text" x="60" y="112">Mathematics</text>
+    <text class="num" x="460" y="112" text-anchor="end">74.0</text>
+    <text class="num" x="610" y="112" text-anchor="end">68.5</text>
+    <text class="weighted" x="790" y="112" text-anchor="end">70.2</text>
+    <text class="text" x="60" y="166">English</text>
+    <text class="num" x="460" y="166" text-anchor="end">81.0</text>
+    <text class="num" x="610" y="166" text-anchor="end">77.5</text>
+    <text class="weighted" x="790" y="166" text-anchor="end">78.2</text>
+    <text class="text" x="60" y="220">Science</text>
+    <text class="num" x="460" y="220" text-anchor="end">65.0</text>
+    <text class="num" x="610" y="220" text-anchor="end">72.0</text>
+    <text class="weighted" x="790" y="220" text-anchor="end">69.2</text>
+</svg>

@@ -1,0 +1,53 @@
+<svg
+    xmlns="http://www.w3.org/2000/svg" width="960" height="288" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+    <title id="title">Masomo school operations workflow</title>
+    <desc id="desc">Set up school structure, maintain people and attendance, publish exam results, and review reports.</desc>
+    <defs>
+        <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+            <path d="M0 0L10 5L0 10Z" fill="#8aa398"/>
+        </marker>
+        <style>
+      .bg{fill:#f4f7f5}.card{fill:#fff;stroke:#d9e4dd;stroke-width:2}.title{font:700 19px Arial,sans-serif;fill:#173c32}.text{font:14px Arial,sans-serif;fill:#53645d}.arrow{stroke:#8aa398;stroke-width:3;marker-end:url(#arrow)}.badge{fill:#e7f2ec}
+    </style>
+    </defs>
+    <rect class="bg" width="1200" height="360" rx="24"/>
+    <g transform="translate(35 70)">
+        <rect class="card" width="250" height="210" rx="18"/>
+        <rect class="badge" x="22" y="22" width="88" height="28" rx="14"/>
+        <text x="66" y="41" text-anchor="middle" fill="#1f5c4a" font-family="Arial" font-size="12" font-weight="700">FOUNDATION</text>
+        <text class="title" x="22" y="88">Set up school</text>
+        <text class="text" x="22" y="120">Classes and subjects</text>
+        <text class="text" x="22" y="146">Terms and assessment weights</text>
+        <text class="text" x="22" y="172">Staff and teacher allocations</text>
+    </g>
+    <path class="arrow" d="M295 175H330"/>
+    <g transform="translate(345 70)">
+        <rect class="card" width="250" height="210" rx="18"/>
+        <rect class="badge" x="22" y="22" width="88" height="28" rx="14"/>
+        <text x="66" y="41" text-anchor="middle" fill="#1f5c4a" font-family="Arial" font-size="12" font-weight="700">DAILY USE</text>
+        <text class="title" x="22" y="88">Manage people</text>
+        <text class="text" x="22" y="120">Add learners to classes</text>
+        <text class="text" x="22" y="146">Record attendance</text>
+        <text class="text" x="22" y="172">Use permitted operations</text>
+    </g>
+    <path class="arrow" d="M605 175H640"/>
+    <g transform="translate(655 70)">
+        <rect class="card" width="250" height="210" rx="18"/>
+        <rect class="badge" x="22" y="22" width="88" height="28" rx="14"/>
+        <text x="66" y="41" text-anchor="middle" fill="#1f5c4a" font-family="Arial" font-size="12" font-weight="700">ASSESS</text>
+        <text class="title" x="22" y="88">Run exams</text>
+        <text class="text" x="22" y="120">Create assessment</text>
+        <text class="text" x="22" y="146">Enter and review marks</text>
+        <text class="text" x="22" y="172">Publish when ready</text>
+    </g>
+    <path class="arrow" d="M915 175H950"/>
+    <g transform="translate(965 70)">
+        <rect class="card" width="200" height="210" rx="18"/>
+        <rect class="badge" x="22" y="22" width="88" height="28" rx="14"/>
+        <text x="66" y="41" text-anchor="middle" fill="#1f5c4a" font-family="Arial" font-size="12" font-weight="700">REVIEW</text>
+        <text class="title" x="22" y="88">Use reports</text>
+        <text class="text" x="22" y="120">Report cards</text>
+        <text class="text" x="22" y="146">Rankings and term</text>
+        <text class="text" x="22" y="172">Finance statements</text>
+    </g>
+</svg>
