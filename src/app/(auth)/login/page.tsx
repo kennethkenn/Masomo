@@ -11,8 +11,16 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ next?: string }>;
 }) {
-  const school = await db.school.findFirst({ select: { id: true, name: true } });
-  if (!school) redirect("/setup");
+  let school;
+  try {
+    school = await db.school.findFirst({
+      select: { id: true, name: true, setupCompletedAt: true },
+    });
+  } catch (error) {
+    console.error("database setup check failed", error);
+    redirect("/setup");
+  }
+  if (!school || !school.setupCompletedAt) redirect("/setup");
 
   const session = await getSession();
   if (session) redirect("/");

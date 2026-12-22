@@ -16,6 +16,8 @@ import {
 } from "@/components/ui";
 import { PrintButton } from "@/components/print-button";
 import { ReportFooter, ReportHeader, ReportSheet } from "@/components/report-document";
+import { examStatusLabel } from "@/lib/domain/defaults";
+import { weightedStudentScore } from "@/lib/domain/academic";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -42,7 +44,7 @@ export default async function ClassRankingPage({
     : requestedClass;
   const termId = one(params.term);
 
-  const [terms, classes, students] = await Promise.all([
+  const [terms, classes, students, assessmentWeights] = await Promise.all([
     db.term.findMany({
       where: { schoolId: school.id },
       orderBy: [{ year: "desc" }, { label: "asc" }],
@@ -66,38 +68,85 @@ export default async function ClassRankingPage({
         marks: {
           where: isTeacher ? { subjectId: { in: scope.subjectIds } } : undefined,
           include: {
-            exam: { select: { id: true, name: true, maxMarks: true, status: true, termId: true } },
+            exam: { select: { id: true, name: true, type: true, maxMarks: true, status: true, termId: true } },
             subject: { select: { name: true, code: true } },
           },
         },
       },
       take: 500,
     }),
+    db.assessmentWeight.findMany({
+      where: { schoolId: school.id },
+      orderBy: [{ sortOrder: "asc" }],
+    }),
   ]);
 
   const activeTerm = terms.find((t) => t.isActive);
-  const targetTerm = termId ? terms.find((term) => term.id === termId) ?? null : null;
+  const effectiveTermId = termId || activeTerm?.id || "";
+  const targetTerm = effectiveTermId
+    ? terms.find((term) => term.id === effectiveTermId) ?? null
+    : null;
   const targetTermLabel = targetTerm ? `${targetTerm.label} ${targetTerm.year}` : "All terms";
   const selectedClass = classes.find((c) => c.id === classId) ?? null;
   const classLabel = selectedClass?.name ?? (isTeacher ? "No class assigned" : "All classes");
 
+  const weightConfigs = assessmentWeights.length
+    ? assessmentWeights.map((item) => ({ key: item.key, weight: item.weight }))
+    : [
+      { key: "CAT", weight: 20 },
+      { key: "MID_TERM", weight: 20 },
+      { key: "END_TERM", weight: 60 },
+      { key: "MOCK", weight: 0 },
+    ];
+
   const ranked = students
     .map((student) => {
       const marks = student.marks.filter(
-        (m) => m.exam.status === "PUBLISHED" && (!termId || m.exam.termId === termId),
+        (mark) =>
+          mark.exam.status === "PUBLISHED" &&
+          (!effectiveTermId || mark.exam.termId === effectiveTermId),
       );
-      const validScores = marks.filter((m) => m.score != null && !m.absent);
-      const total = validScores.reduce((sum, m) => sum + (m.score ?? 0), 0);
-      const count = validScores.length;
+
+      const subjectMap = new Map<string, typeof marks>();
+      for (const mark of marks) {
+        const subjectMarks = subjectMap.get(mark.subjectId) ?? [];
+        subjectMarks.push(mark);
+        subjectMap.set(mark.subjectId, subjectMarks);
+      }
+
+      const subjectScores = [...subjectMap.values()].map((subjectMarks) =>
+        weightedStudentScore(
+          subjectMarks.map((mark) => ({
+            score: mark.score,
+            absent: mark.absent,
+            maxMarks: mark.exam.maxMarks,
+            examType: mark.exam.type,
+          })),
+          weightConfigs,
+        ),
+      ).filter((score): score is number => score != null);
+
+      const mean = subjectScores.length
+        ? subjectScores.reduce((sum, score) => sum + score, 0) / subjectScores.length
+        : null;
+      const total = subjectScores.reduce((sum, score) => sum + score, 0);
+
       return {
         student,
-        total,
-        count,
-        mean: count ? total / count : null,
+        total: Math.round(total * 10) / 10,
+        count: subjectScores.length,
+        mean,
       };
     })
-    .filter((r) => r.count > 0)
-    .sort((a, b) => b.mean! - a.mean!);
+    .filter((row) => row.count > 0)
+    .sort((a, b) => b.mean! - a.mean! || a.student.lastName.localeCompare(b.student.lastName));
+
+  const rankedWithTies = ranked.map((row) => {
+    const rank = ranked.findIndex(
+      (candidate) => Math.abs((candidate.mean ?? -1) - (row.mean ?? -1)) < 0.0001,
+    ) + 1;
+    return { ...row, rank };
+  });
 
   return (
     <>
@@ -143,9 +192,8 @@ export default async function ClassRankingPage({
                   name="term"
                   aria-label="Term"
                   className="form-select border-line text-xs"
-                  defaultValue={termId}
+                  defaultValue={effectiveTermId}
                 >
-                  <option value="">All terms</option>
                   {terms.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.label} {t.year}
@@ -173,9 +221,9 @@ export default async function ClassRankingPage({
                   </thead>
                   <tbody>
                     {ranked.length ? (
-                      ranked.map((r, i) => (
+                      rankedWithTies.map((r, i) => (
                         <tr key={r.student.id} className="group hover:bg-canvas/50">
-                          <Td className="font-semibold text-ink">{i + 1}</Td>
+                          <Td className="font-semibold text-ink">{r.rank}</Td>
                           <Td>
                             <Link
                               href={`/students/${r.student.id}`}
@@ -245,9 +293,9 @@ export default async function ClassRankingPage({
                   </tr>
                 </thead>
                 <tbody>
-                  {ranked.map((row, index) => (
+                  {rankedWithTies.map((row) => (
                     <tr key={row.student.id}>
-                      <td>{index + 1}</td>
+                      <td>{row.rank}</td>
                       <td>{row.student.admNo}</td>
                       <td>
                         {row.student.firstName} {row.student.lastName}

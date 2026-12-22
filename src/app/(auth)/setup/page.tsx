@@ -10,8 +10,16 @@ function isoDate(date: Date) {
 }
 
 export default async function SetupPage() {
-  const school = await db.school.findFirst({ select: { id: true } });
-  if (school) redirect("/login");
+  let school;
+  try {
+    school = await db.school.findFirst({
+      select: { id: true, setupCompletedAt: true },
+    });
+  } catch (error) {
+    console.error("database setup page check failed", error);
+    school = null;
+  }
+  if (school?.setupCompletedAt) redirect("/login");
 
   const session = await getSession();
   if (session) redirect("/");

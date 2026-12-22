@@ -6,6 +6,7 @@ import { getGradeBands, requireSchool } from "@/lib/data/school";
 import { db } from "@/lib/db";
 import { isScopedRole, requireModule } from "@/lib/rbac";
 import { gradeForScore } from "@/lib/domain/defaults";
+import { weightedSubjectScore } from "@/lib/domain/academic";
 import {
   Alert,
   Badge,
@@ -71,7 +72,7 @@ export default async function ReportCardPage({
   const isTeacher = isScopedRole(user.role);
   const staffId = user.staff?.id ?? "";
 
-  const [terms, classes, bands, allocations, classTeacherClasses] =
+  const [terms, classes, bands, assessmentWeights, allocations, classTeacherClasses, subjects] =
     await Promise.all([
       db.term.findMany({
         where: { schoolId: school.id },
@@ -82,6 +83,10 @@ export default async function ReportCardPage({
         orderBy: [{ level: "asc" }, { name: "asc" }],
       }),
       getGradeBands(school.id),
+      db.assessmentWeight.findMany({
+        where: { schoolId: school.id },
+        orderBy: [{ sortOrder: "asc" }],
+      }),
       isTeacher ? db.allocation.findMany({
         where: { teacherId: staffId },
         include: { class: true, subject: true },
@@ -89,6 +94,10 @@ export default async function ReportCardPage({
       isTeacher ? db.schoolClass.findMany({
         where: { schoolId: school.id, classTeacherId: staffId },
       }) : [],
+      db.subject.findMany({
+        where: { schoolId: school.id },
+        orderBy: [{ name: "asc" }],
+      }),
     ]);
 
   // Classes/subjects the user may report on.
@@ -99,7 +108,24 @@ export default async function ReportCardPage({
         : classTeacherClasses
       : classes;
   const reportableSubjects =
-    isTeacher ? [...new Map(allocations.map((a) => [a.subject.id, a.subject])).values()] : [];
+    isTeacher
+      ? [...new Map(allocations.map((a) => [a.subject.id, a.subject])).values()]
+      : subjects;
+
+  const effectiveSelectedClassId =
+    selectedClassId && reportableClasses.some((item) => item.id === selectedClassId)
+      ? selectedClassId
+      : reportableClasses[0]?.id ?? "";
+  const effectiveClassAllocations = allocations.filter(
+    (allocation) => allocation.class.id === effectiveSelectedClassId,
+  );
+  const effectiveSelectedSubjectId = isTeacher
+    ? selectedSubjectId && effectiveClassAllocations.some((allocation) => allocation.subject.id === selectedSubjectId)
+      ? selectedSubjectId
+      : effectiveClassAllocations[0]?.subject.id ?? ""
+    : selectedSubjectId && reportableSubjects.some((subject) => subject.id === selectedSubjectId)
+      ? selectedSubjectId
+      : reportableSubjects[0]?.id ?? "";
 
   const activeTerm = terms.find((t) => t.isActive);
   if (!activeTerm) {
@@ -121,14 +147,14 @@ export default async function ReportCardPage({
   const examInclude = { term: { select: { label: true, year: true } } } as const;
   const targetExam = examId
     ? await db.exam.findFirst({
-        where: { id: examId, schoolId: school.id },
-        include: examInclude,
-      })
+      where: { id: examId, schoolId: school.id },
+      include: examInclude,
+    })
     : await db.exam.findFirst({
-        where: { schoolId: school.id, termId: activeTerm.id, status: "PUBLISHED" },
-        orderBy: { createdAt: "desc" },
-        include: examInclude,
-      });
+      where: { schoolId: school.id, termId: activeTerm.id, status: "PUBLISHED" },
+      orderBy: { createdAt: "desc" },
+      include: examInclude,
+    });
   if (examId && !targetExam) notFound();
 
   const termExams = await db.exam.findMany({
@@ -140,6 +166,15 @@ export default async function ReportCardPage({
     targetExam && !termExams.some((exam) => exam.id === targetExam.id)
       ? [{ id: targetExam.id, name: targetExam.name, maxMarks: targetExam.maxMarks }, ...termExams]
       : termExams;
+
+  const weightConfigs = assessmentWeights.length
+    ? assessmentWeights.map((item) => ({ key: item.key, weight: item.weight }))
+    : [
+      { key: "CAT", weight: 20 },
+      { key: "MID_TERM", weight: 20 },
+      { key: "END_TERM", weight: 60 },
+      { key: "MOCK", weight: 0 },
+    ];
 
   const SCOPE_OPTIONS: { value: Scope; label: string; hint: string }[] = [
     { value: "all-students", label: "All students", hint: "One report card per learner, every subject" },
@@ -159,7 +194,9 @@ export default async function ReportCardPage({
   }[] = [];
 
   if ((scope === "all-students" || scope === "by-class") && targetExam && reportableClasses.length) {
-    const classIds = scope === "by-class" && selectedClassId ? [selectedClassId] : reportableClasses.map((c) => c.id);
+    const classIds = scope === "by-class" && effectiveSelectedClassId
+      ? [effectiveSelectedClassId]
+      : reportableClasses.map((c) => c.id);
     const students = await db.student.findMany({
       where: {
         schoolId: school.id,
@@ -170,34 +207,74 @@ export default async function ReportCardPage({
       include: {
         class: { select: { id: true, name: true } },
         marks: {
-          where: { examId: targetExam.id },
-          include: { subject: { select: { name: true, code: true } } },
+          where: {
+            exam: { termId: activeTerm.id, status: "PUBLISHED" },
+          },
+          include: {
+            subject: { select: { name: true, code: true } },
+            exam: { select: { id: true, type: true, maxMarks: true } },
+          },
         },
       },
       take: 500,
     });
 
     const rows = students.map((student) => {
-      const marks = buildMarks(student.marks, bands);
-      const validScores = marks.filter((m) => m.score != null && !m.absent);
-      const total = validScores.reduce((sum, m) => sum + (m.score ?? 0), 0);
-      const mean = validScores.length ? total / validScores.length : null;
-      return { student, marks, validCount: validScores.length, total, mean };
+      const targetMarks = student.marks.filter((mark) => mark.exam.id === targetExam.id);
+      const marks = buildMarks(targetMarks, bands);
+
+      const subjectMap = new Map<string, typeof student.marks>();
+      for (const mark of student.marks) {
+        const subjectMarks = subjectMap.get(mark.subjectId) ?? [];
+        subjectMarks.push(mark);
+        subjectMap.set(mark.subjectId, subjectMarks);
+      }
+
+      const subjectScores = [...subjectMap.values()].map((subjectMarks) =>
+        weightedSubjectScore(
+          subjectMarks.map((mark) => ({
+            score: mark.score,
+            absent: mark.absent,
+            maxMarks: mark.exam.maxMarks,
+            examType: mark.exam.type,
+          })),
+          weightConfigs,
+        ),
+      ).filter((score): score is number => score != null);
+
+      const total = subjectScores.reduce((sum, score) => sum + score, 0);
+      const mean = subjectScores.length
+        ? total / subjectScores.length
+        : null;
+
+      return {
+        student,
+        marks,
+        validCount: subjectScores.length,
+        total: Math.round(total * 10) / 10,
+        mean,
+      };
     });
 
-    const rankGroups = new Map<string, { mean: number | null }[]>();
+    const rankGroups = new Map<string, { studentId: string; mean: number | null }[]>();
     for (const row of rows) {
       const key = row.student.classId ?? "__unassigned__";
       const group = rankGroups.get(key) ?? [];
-      group.push({ mean: row.mean });
+      group.push({ studentId: row.student.id, mean: row.mean });
       rankGroups.set(key, group);
     }
     studentRows = rows.map((row) => {
       const group = rankGroups.get(row.student.classId ?? "__unassigned__") ?? [];
-      const ranked = group.filter((r) => r.mean != null).sort((a, b) => b.mean! - a.mean!);
+      const ranked = group
+        .filter((item) => item.mean != null)
+        .sort((a, b) => b.mean! - a.mean!);
+      const rankIndex = ranked.findIndex((item) => item.studentId === row.student.id);
+      const classRank = rankIndex >= 0 && row.mean != null
+        ? ranked.filter((item) => item.mean! > row.mean!).length + 1
+        : null;
       return {
         ...row,
-        classRank: row.mean != null ? ranked.indexOf({ mean: row.mean }) + 1 : null,
+        classRank,
         classSize: ranked.length,
       };
     });
@@ -222,6 +299,7 @@ export default async function ReportCardPage({
     const selClass = reportableClasses.find((c) => c.id === classId);
     const selSubject = reportableSubjects.find((s) => s.id === subjectId);
     if (!selClass || !selSubject || !targetExam) return null;
+    if (isTeacher && !allocations.some((allocation) => allocation.class.id === classId && allocation.subject.id === subjectId)) return null;
 
     const studentsInClass = await db.student.findMany({
       where: { schoolId: school.id, status: "ACTIVE", classId: selClass.id },
@@ -270,9 +348,8 @@ export default async function ReportCardPage({
   const printAll = one(params.print) === "all";
 
   if (scope === "by-subject" && targetExam && reportableClasses.length && reportableSubjects.length) {
-    const classId = selectedClassId || reportableClasses[0].id;
-    const classForSubjects = allocations.find((a) => a.class.id === classId);
-    const subjectId = selectedSubjectId || (classForSubjects ? classForSubjects.subject.id : "");
+    const classId = effectiveSelectedClassId;
+    const subjectId = effectiveSelectedSubjectId;
 
     if (printAll) {
       for (const alloc of allocations) {
@@ -351,7 +428,7 @@ export default async function ReportCardPage({
                     name="class"
                     aria-label="Class"
                     className="w-auto min-w-44"
-                    defaultValue={selectedClassId || reportableClasses[0].id}
+                    defaultValue={effectiveSelectedClassId}
                   >
                     <option value="">Select a class</option>
                     {reportableClasses.map((c) => (
@@ -365,21 +442,16 @@ export default async function ReportCardPage({
                       name="subject"
                       aria-label="Subject"
                       className="w-auto min-w-44"
-                      defaultValue={selectedSubjectId || ""}
-                      disabled={!selectedClassId && reportableClasses.length === 1 ? false : false}
+                      defaultValue={effectiveSelectedSubjectId}
+                      disabled={false}
                     >
                       <option value="">Select a subject</option>
-                      {reportableClasses
-                        .filter((c) => !selectedClassId || c.id === selectedClassId)
-                        .flatMap((c) =>
-                          allocations
-                            .filter((a) => a.class.id === c.id)
-                            .map((a) => a.subject)
-                        )
-                        .filter((s, i, arr) => arr.findIndex((x) => x.id === s.id) === i)
-                        .map((s) => (
-                          <option key={s.id} value={s.id}>{s.name}</option>
-                        ))}
+                      {(isTeacher
+                        ? effectiveClassAllocations.map((allocation) => allocation.subject)
+                        : reportableSubjects
+                      ).map((subject) => (
+                        <option key={subject.id} value={subject.id}>{subject.name}</option>
+                      ))}
                     </Select>
                     <label className="flex items-center gap-1.5 text-xs text-muted cursor-pointer ml-3">
                       <input
@@ -592,8 +664,8 @@ export default async function ReportCardPage({
       </div>
 
       {targetExam &&
-      ((scope === "all-students" || scope === "by-class") && studentRows.length > 0 ||
-        (scope === "by-subject" && (printAll ? allSelections.length > 0 : subjectSelection))) ? (
+        ((scope === "all-students" || scope === "by-class") && studentRows.length > 0 ||
+          (scope === "by-subject" && (printAll ? allSelections.length > 0 : subjectSelection))) ? (
         <div className="print-only">
           <div className="sheet-wrap">
             {scope === "by-subject" && printAll ? (
