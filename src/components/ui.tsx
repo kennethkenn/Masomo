@@ -206,7 +206,7 @@ export function MetricStrip({
   return (
     <div
       className={cn(
-        "card grid grid-cols-1 divide-y divide-line overflow-hidden sm:divide-x sm:divide-y-0",
+        "card grid w-full min-w-0 grid-cols-1 divide-y divide-line overflow-hidden sm:divide-x sm:divide-y-0",
         cols,
         className,
       )}
@@ -217,7 +217,7 @@ export function MetricStrip({
             <p className="text-xs font-medium text-muted">{item.label}</p>
             <p
               className={cn(
-                "tabular mt-1.5 text-[24px] font-semibold leading-none tracking-[-0.02em]",
+                "tabular mt-1.5 min-w-0 truncate text-[24px] font-semibold leading-none tracking-[-0.02em]",
                 metricValueTone[item.tone ?? "default"],
               )}
             >
@@ -230,12 +230,12 @@ export function MetricStrip({
           <Link
             key={item.label}
             href={item.href}
-            className="block px-4 py-3.5 transition-colors hover:bg-canvas/70 sm:px-5"
+            className="block min-w-0 px-4 py-3.5 transition-colors hover:bg-canvas/70 sm:px-5"
           >
             {inner}
           </Link>
         ) : (
-          <div key={item.label} className="px-4 py-3.5 sm:px-5">
+          <div key={item.label} className="min-w-0 px-4 py-3.5 sm:px-5">
             {inner}
           </div>
         );

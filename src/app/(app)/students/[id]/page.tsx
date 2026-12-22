@@ -18,7 +18,7 @@ import { db } from "@/lib/db";
 import { can, isScopedRole, moduleEnabled, teacherScope } from "@/lib/rbac";
 import { formatDate, formatKES } from "@/lib/domain/format";
 import { gradeForScore } from "@/lib/domain/defaults";
-import { summarizeLedger } from "@/lib/domain/ledger";
+import { reversalReference, summarizeLedger } from "@/lib/domain/ledger";
 import {
   ATTENDANCE_STATUS_LABELS,
   ATTENDANCE_STATUS_TONES,
@@ -50,6 +50,8 @@ import {
 } from "@/components/ui";
 import { changeStudentStatus, deleteStudent } from "../actions";
 import { StudentForm } from "../student-form";
+import { RefundForm } from "@/app/(app)/finance/refund-form";
+import { RemoveChargeForm } from "@/app/(app)/finance/remove-charge-form";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -62,6 +64,8 @@ function noticeFor(params: Record<string, string | string[] | undefined>) {
   if (value("admitted")) return { tone: "success" as const, message: "Learner admitted." };
   if (value("updated")) return { tone: "success" as const, message: "Learner details updated." };
   if (value("status")) return { tone: "success" as const, message: "Learner status updated." };
+  if (value("refunded")) return { tone: "success" as const, message: "Reimbursement posted to the learner ledger." };
+  if (value("removed")) return { tone: "success" as const, message: "Charge removed and reversal posted." };
   return null;
 }
 
@@ -95,7 +99,20 @@ export default async function StudentProfilePage({
         class: true,
         ledgerEntries: {
           orderBy: { createdAt: "desc" },
-          include: { term: { select: { label: true, year: true } } },
+          include: {
+            term: { select: { id: true, label: true, year: true } },
+            payment: {
+              select: {
+                amount: true,
+                ledgerEntries: { where: { type: "REFUND" }, select: { amount: true } },
+              },
+            },
+            charge: {
+              select: {
+                ledgerEntries: { where: { type: "REVERSAL" }, select: { id: true, reference: true } },
+              },
+            },
+          },
         },
         attendances: {
           orderBy: { date: "desc" },
@@ -154,11 +171,11 @@ export default async function StudentProfilePage({
   const statusTone = STUDENT_STATUS_TONES[student.status as StudentStatusValue];
   const hasHistory =
     student._count.marks +
-      student._count.charges +
-      student._count.payments +
-      student._count.ledgerEntries +
-      student._count.attendances +
-      student._count.disciplineRecords >
+    student._count.charges +
+    student._count.payments +
+    student._count.ledgerEntries +
+    student._count.attendances +
+    student._count.disciplineRecords >
     0;
   const recentLedger = student.ledgerEntries.slice(0, 8);
 
@@ -167,9 +184,8 @@ export default async function StudentProfilePage({
       <PageHeader
         eyebrow={student.admNo}
         title={`${student.firstName} ${student.lastName}`}
-        description={`${student.class?.name ?? "No class assigned"} · ${
-          student.boarding === "BOARDER" ? "Boarder" : "Day scholar"
-        } · Admitted ${formatDate(student.createdAt)}`}
+        description={`${student.class?.name ?? "No class assigned"} · ${student.boarding === "BOARDER" ? "Boarder" : "Day scholar"
+          } · Admitted ${formatDate(student.createdAt)}`}
         meta={
           <>
             <Badge tone={statusTone}>{STUDENT_STATUS_LABELS[student.status as StudentStatusValue]}</Badge>
@@ -304,7 +320,7 @@ export default async function StudentProfilePage({
             {recentLedger.length ? (
               <ul className="mt-4 divide-y divide-line text-xs">
                 {recentLedger.map((entry) => (
-                  <li key={entry.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <li key={entry.id} className="grid grid-cols-[minmax(0,1fr)_7rem_7.5rem] items-center gap-3 py-2.5">
                     <span className="inline-flex min-w-0 items-center gap-2 text-muted">
                       {entry.type === "REFUND" || entry.type === "REVERSAL" ? (
                         <RotateCcw className="size-3.5 shrink-0" />
@@ -336,16 +352,42 @@ export default async function StudentProfilePage({
                       </span>
                     </span>
                     <span
-                      className={`tabular shrink-0 font-semibold ${
-                        entry.type === "PAYMENT"
+                      className={`tabular w-28 shrink-0 text-right font-semibold ${entry.type === "PAYMENT"
                           ? "text-success"
                           : entry.type === "REFUND" || entry.type === "REVERSAL"
                             ? "text-amber-700 dark:text-amber-400"
                             : "text-ink"
-                      }`}
+                        }`}
                     >
                       {formatKES(entry.amount)}
                     </span>
+                    {canManageFinance ? (
+                      <span className="flex w-[7.5rem] shrink-0 justify-end">
+                        {entry.type === "CHARGE" && entry.chargeId && entry.charge && !entry.charge.ledgerEntries.some((reversal) => reversal.reference === reversalReference(entry.id, entry.createdAt)) ? (
+                          <RemoveChargeForm
+                            ledgerEntryId={entry.id}
+                            amount={entry.amount}
+                            termLabel={`${entry.term.label} ${entry.term.year}`}
+                            returnStudent={student.id}
+                          />
+                        ) : entry.type === "PAYMENT" && entry.paymentId && entry.payment ? (
+                          <RefundForm
+                            paymentId={entry.paymentId}
+                            receiptNo={entry.receiptNo || "Receipt"}
+                            refundable={Math.max(
+                              0,
+                              entry.payment.amount -
+                              entry.payment.ledgerEntries.reduce(
+                                (sum, refund) => sum + refund.amount,
+                                0,
+                              ),
+                            )}
+                            returnTerm={entry.term.id}
+                            returnStudent={student.id}
+                          />
+                        ) : null}
+                      </span>
+                    ) : null}
                   </li>
                 ))}
               </ul>

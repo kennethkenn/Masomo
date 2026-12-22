@@ -68,79 +68,79 @@ export default async function DashboardPage() {
     db.subject.count({ where: { schoolId: school.id, ...subjectWhere } }),
     isExamsEnabled
       ? db.exam.findMany({
-          where: {
-            schoolId: school.id,
-            ...examScopeWhere,
-          },
-          orderBy: { createdAt: "desc" },
-          take: 5,
-          include: {
-            term: { select: { label: true, year: true } },
-            _count: { select: { marks: true } },
-          },
-        })
+        where: {
+          schoolId: school.id,
+          ...examScopeWhere,
+        },
+        orderBy: { createdAt: "desc" },
+        take: 5,
+        include: {
+          term: { select: { label: true, year: true } },
+          _count: { select: { marks: true } },
+        },
+      })
       : Promise.resolve([]),
     isExamsEnabled
       ? db.exam.count({
-          where: {
-            schoolId: school.id,
-            status: "PUBLISHED",
-            ...examScopeWhere,
-          },
-        })
+        where: {
+          schoolId: school.id,
+          status: "PUBLISHED",
+          ...examScopeWhere,
+        },
+      })
       : Promise.resolve(0),
     isFinanceEnabled
       ? db.payment.findMany({
-          where: { schoolId: school.id },
-          orderBy: { paidAt: "desc" },
-          take: 5,
-          include: {
-            student: { select: { firstName: true, lastName: true, admNo: true } },
-          },
-        })
+        where: { schoolId: school.id },
+        orderBy: { paidAt: "desc" },
+        take: 5,
+        include: {
+          student: { select: { firstName: true, lastName: true, admNo: true } },
+        },
+      })
       : Promise.resolve([]),
     isFinanceEnabled
       ? getFinanceSummary(school.id, term?.id)
       : Promise.resolve(null),
     isTimetableEnabled
       ? db.timetable.findFirst({
-          where: { schoolId: school.id },
-          orderBy: [{ status: "asc" }, { version: "desc" }],
-        })
+        where: { schoolId: school.id },
+        orderBy: [{ status: "asc" }, { version: "desc" }],
+      })
       : Promise.resolve(null),
     can(user.role, "audit.view") && !isTeacher
       ? db.auditLog.findMany({
-          where: { schoolId: school.id },
-          orderBy: { at: "desc" },
-          take: 5,
-        })
+        where: { schoolId: school.id },
+        orderBy: { at: "desc" },
+        take: 5,
+      })
       : Promise.resolve([]),
     isTeacher && user.staffId
       ? (() => {
-          const dayIndex = (new Date().getDay() + 6) % 7;
-          if (dayIndex > 4) return Promise.resolve([]);
-          return db.lesson.findMany({
-            where: {
-              teacherId: user.staffId,
-              day: dayIndex,
-              timetable: {
-                schoolId: school.id,
-                status: "PUBLISHED",
-                ...(term ? { termId: term.id } : {}),
-              },
+        const dayIndex = (new Date().getDay() + 6) % 7;
+        if (dayIndex > 4) return Promise.resolve([]);
+        return db.lesson.findMany({
+          where: {
+            teacherId: user.staffId,
+            day: dayIndex,
+            timetable: {
+              schoolId: school.id,
+              status: "PUBLISHED",
+              ...(term ? { termId: term.id } : {}),
             },
-            include: {
-              class: { select: { name: true } },
-              subject: { select: { name: true } },
-              timetable: { select: { version: true } },
-            },
-            orderBy: { period: "asc" },
-          }).then((rows) => {
-            if (!rows.length) return [];
-            const latest = Math.max(...rows.map((row) => row.timetable.version));
-            return rows.filter((row) => row.timetable.version === latest);
-          });
-        })()
+          },
+          include: {
+            class: { select: { name: true } },
+            subject: { select: { name: true } },
+            timetable: { select: { version: true } },
+          },
+          orderBy: { period: "asc" },
+        }).then((rows) => {
+          if (!rows.length) return [];
+          const latest = Math.max(...rows.map((row) => row.timetable.version));
+          return rows.filter((row) => row.timetable.version === latest);
+        });
+      })()
       : Promise.resolve([]),
     db.schoolClass.findMany({
       where: { schoolId: school.id, ...classListWhere },
@@ -152,8 +152,8 @@ export default async function DashboardPage() {
     }),
     user.role === "BURSAR" && isFinanceEnabled
       ? getOutstandingAccounts(school.id, term?.id, 5).then(
-          (rows): OutstandingAccount[] => rows,
-        )
+        (rows): OutstandingAccount[] => rows,
+      )
       : Promise.resolve<OutstandingAccount[]>([]),
   ]);
 
@@ -204,37 +204,37 @@ export default async function DashboardPage() {
         },
         ...(isFinanceEnabled && financials
           ? [
-              {
-                label: "Fees collected",
-                value: formatKES(financials.totalPaid, { compact: true }),
-                hint: financials.totalCharged
-                  ? `of ${formatKES(financials.totalCharged, { compact: true })} billed`
-                  : undefined,
-                href: "/finance",
-              },
-              {
-                label: "Outstanding",
-                value: formatKES(financials.outstanding, { compact: true }),
-                tone: (financials.outstanding > 0 ? "warning" : "default") as MetricItem["tone"],
-                href: "/finance",
-              },
-            ]
+            {
+              label: "Fees collected",
+              value: formatKES(financials.totalPaid, { compact: true }),
+              hint: financials.totalCharged
+                ? `of ${formatKES(financials.totalCharged, { compact: true })} billed`
+                : undefined,
+              href: "/finance",
+            },
+            {
+              label: "Outstanding",
+              value: formatKES(financials.outstanding, { compact: true }),
+              tone: (financials.outstanding > 0 ? "warning" : "default") as MetricItem["tone"],
+              href: "/finance",
+            },
+          ]
           : [
-              {
-                label: "Exams",
-                value: String(recentExams.length),
-                hint: `${publishedExamsCount} published`,
-                href: "/exams",
-              },
-              {
-                label: "Timetable",
-                value: latestTimetable ? `v${latestTimetable.version}` : "None",
-                hint: latestTimetable
-                  ? latestTimetable.status.charAt(0) + latestTimetable.status.slice(1).toLowerCase()
-                  : undefined,
-                href: "/timetable",
-              },
-            ]),
+            {
+              label: "Exams",
+              value: String(recentExams.length),
+              hint: `${publishedExamsCount} published`,
+              href: "/exams",
+            },
+            {
+              label: "Timetable",
+              value: latestTimetable ? `v${latestTimetable.version}` : "None",
+              hint: latestTimetable
+                ? latestTimetable.status.charAt(0) + latestTimetable.status.slice(1).toLowerCase()
+                : undefined,
+              href: "/timetable",
+            },
+          ]),
       ];
     }
 
@@ -359,9 +359,9 @@ export default async function DashboardPage() {
         actions={headerActions}
       />
 
-      <MetricStrip items={metrics} className="mb-6" />
+      <MetricStrip items={metrics} className="mb-6 w-full min-w-0" />
 
-      <div className={hasSecondaryColumn ? "grid gap-6 xl:grid-cols-[1.6fr_1fr]" : "space-y-6"}>
+      <div className={hasSecondaryColumn ? "grid w-full min-w-0 gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]" : "w-full min-w-0 space-y-6"}>
         <div className="min-h-0 space-y-6">
           {isTeacher ? (
             <Card className="overflow-hidden">
@@ -562,7 +562,7 @@ export default async function DashboardPage() {
             ) : null}
 
             {recentAudits.length > 0 ? (
-              <Card className="overflow-hidden">
+              <Card className="min-w-0 overflow-hidden">
                 <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
                   <h2 className="text-sm font-semibold text-ink">Activity</h2>
                   <Link href="/audit" className="text-xs font-medium text-muted hover:text-ink">
@@ -571,9 +571,9 @@ export default async function DashboardPage() {
                 </div>
                 <div className="divide-y divide-line">
                   {recentAudits.map((event) => (
-                    <div key={event.id} className="px-5 py-2.5">
+                    <div key={event.id} className="min-w-0 px-5 py-2.5">
                       <p className="truncate text-[13px] text-ink">{event.summary}</p>
-                      <p className="mt-0.5 text-xs text-muted">
+                      <p className="mt-0.5 truncate text-xs text-muted">
                         {event.actorName} · {formatDateTime(event.at)}
                       </p>
                     </div>

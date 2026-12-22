@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { ledgerSign, refundableAmount, summarizeLedger } from "@/lib/domain/ledger";
+import {
+  ledgerSign,
+  refundableAmount,
+  reversalReference,
+  summarizeLedger,
+} from "@/lib/domain/ledger";
 
 describe("summarizeLedger", () => {
   it("returns zero totals for an empty ledger", () => {
@@ -74,10 +79,20 @@ describe("refundableAmount", () => {
   });
 });
 
+describe("reversalReference", () => {
+  it("uses a year and stable ledger suffix", () => {
+    expect(reversalReference("cm1234abcd", new Date("2026-06-15T12:00:00Z"))).toBe("REV-2026-1234ABCD");
+  });
+
+  it("pads short source IDs", () => {
+    expect(reversalReference("a1", new Date("2026-01-01T00:00:00Z"))).toBe("REV-2026-000000A1");
+  });
+});
+
 describe("ledgerSign", () => {
-  it("uses positive signs for charges and refunds and a negative sign for payments", () => {
+  it("uses positive signs for charges and refunds and negative signs for reversals and payments", () => {
     expect(ledgerSign("CHARGE")).toBe("+");
-    expect(ledgerSign("REVERSAL")).toBe("+");
+    expect(ledgerSign("REVERSAL")).toBe("-");
     expect(ledgerSign("REFUND")).toBe("+");
     expect(ledgerSign("PAYMENT")).toBe("-");
   });

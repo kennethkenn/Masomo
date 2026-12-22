@@ -52,9 +52,20 @@ export function summarizeLedger(entries: LedgerAmount[]): LedgerTotals {
 }
 
 export function ledgerSign(type: LedgerType) {
-  return type === "CHARGE" || type === "REFUND" || type === "REVERSAL" ? "+" : "-";
+  if (type === "REVERSAL") return "-";
+  return type === "CHARGE" || type === "REFUND" ? "+" : "-";
 }
 
 export function refundableAmount(paid: number, refunded: number) {
   return Math.max(0, paid - refunded);
+}
+
+export function reversalReference(sourceEntryId: string, date = new Date()) {
+  const suffix = sourceEntryId
+    .trim()
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .toUpperCase()
+    .slice(-8)
+    .padStart(8, "0");
+  return `REV-${date.getFullYear()}-${suffix}`;
 }

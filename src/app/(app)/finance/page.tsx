@@ -21,8 +21,6 @@ import {
   Th,
   buttonStyles,
 } from "@/components/ui";
-import { RefundForm } from "./refund-form";
-import { RemoveChargeForm } from "./remove-charge-form";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -64,7 +62,7 @@ export default async function FinancePage({
       : one(params.billed)
         ? "Individual charge added to the learner's ledger."
         : one(params.removed)
-          ? "Charge removed. A compensating reversal was posted and the charge was deleted."
+          ? "Charge reversed. A negative reversal entry was appended to the ledger."
           : null;
 
   const terms = await db.term.findMany({
@@ -78,8 +76,8 @@ export default async function FinancePage({
     requestedTerm === "all"
       ? null
       : (requestedTerm
-          ? terms.find((term) => term.id === requestedTerm)
-          : activeTerm) ?? activeTerm ?? null;
+        ? terms.find((term) => term.id === requestedTerm)
+        : activeTerm) ?? activeTerm ?? null;
   const selectedTermId = requestedTerm === "all" ? "all" : selectedTerm?.id ?? "all";
   const termFilter = selectedTermId === "all" ? {} : { termId: selectedTermId };
   const termLabel = selectedTerm ? `${selectedTerm.label} ${selectedTerm.year}` : "All terms";
@@ -120,9 +118,9 @@ export default async function FinancePage({
       db.student.count({ where: { schoolId: school.id, status: "ACTIVE" } }),
       canManage
         ? getOutstandingAccounts(
-            school.id,
-            selectedTermId === "all" ? null : selectedTermId,
-          )
+          school.id,
+          selectedTermId === "all" ? null : selectedTermId,
+        )
         : Promise.resolve([]),
     ]);
 
@@ -175,7 +173,7 @@ export default async function FinancePage({
         actions={
           <>
             {can(user.role, "reports.finance") &&
-            moduleEnabled(school.modules, "REPORTS") ? (
+              moduleEnabled(school.modules, "REPORTS") ? (
               <Link href="/reports/fee-statement" className={buttonStyles("ghost")}>
                 Fee statements
               </Link>
@@ -247,15 +245,15 @@ export default async function FinancePage({
           },
           isPrincipal
             ? {
-                label: "Collection rate",
-                value: `${collectionRate}%`,
-                hint: `${summary.billedLearners} learners billed`,
-              }
+              label: "Collection rate",
+              value: `${collectionRate}%`,
+              hint: `${summary.billedLearners} learners billed`,
+            }
             : {
-                label: "Learners billed",
-                value: String(summary.billedLearners),
-                hint: `of ${activeStudents} active`,
-              },
+              label: "Learners billed",
+              value: String(summary.billedLearners),
+              hint: `of ${activeStudents} active`,
+            },
         ]}
       />
 
@@ -420,13 +418,6 @@ export default async function FinancePage({
                       </Td>
                       <Td className="text-right">
                         <div className="flex items-center justify-end gap-3">
-                          {canManage && account.paid === 0 && account.refunded === 0 ? (
-                            <RemoveChargeForm
-                              chargeId={account.chargeId}
-                              amount={account.charged}
-                              termLabel={account.termName}
-                            />
-                          ) : null}
                           <Link
                             href={`/students/${account.studentId}`}
                             className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-ink"
@@ -470,7 +461,6 @@ export default async function FinancePage({
                     <Th className="text-right">Amount</Th>
                     <Th>Date</Th>
                     <Th>Recorded by</Th>
-                    <Th className="text-right">Reimburse</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -528,18 +518,6 @@ export default async function FinancePage({
                             {payment.recordedBy?.name ?? "—"}
                           </span>
                         </Td>
-                        <Td className="text-right">
-                          {canManage ? (
-                            <RefundForm
-                              paymentId={payment.id}
-                              receiptNo={payment.receiptNo}
-                              refundable={refundable}
-                              returnTerm={returnTerm}
-                            />
-                          ) : (
-                            <span className="text-xs text-muted">—</span>
-                          )}
-                        </Td>
                       </tr>
                     );
                   })}
@@ -556,7 +534,7 @@ export default async function FinancePage({
         <Card className="overflow-hidden">
           <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
             <div>
-              <h2 className="text-sm font-semibold text-ink">Immutable ledger activity</h2>
+              <h2 className="text-sm font-semibold text-ink">Ledger activity</h2>
               <p className="mt-0.5 text-xs text-muted">
                 Append-only entries for {termLabel.toLowerCase()}. Refunds and charge removals are posted as
                 compensating entries; original charges and receipts are never edited or deleted.
@@ -615,13 +593,12 @@ export default async function FinancePage({
                       </Td>
                       <Td className="text-right">
                         <span
-                          className={`tabular text-[13px] font-semibold ${
-                            entry.type === "PAYMENT"
-                              ? "text-success"
-                              : entry.type === "REFUND"
-                                ? "text-amber-700 dark:text-amber-400"
-                                : "text-ink"
-                          }`}
+                          className={`tabular text-[13px] font-semibold ${entry.type === "PAYMENT"
+                            ? "text-success"
+                            : entry.type === "REFUND"
+                              ? "text-amber-700 dark:text-amber-400"
+                              : "text-ink"
+                            }`}
                         >
                           {ledgerSign(entry.type)}KES {entry.amount.toLocaleString("en-KE")}
                         </span>

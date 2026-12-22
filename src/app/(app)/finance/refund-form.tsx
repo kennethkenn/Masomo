@@ -7,11 +7,13 @@ export function RefundForm({
   receiptNo,
   refundable,
   returnTerm,
+  returnStudent,
 }: {
   paymentId: string;
   receiptNo: string;
   refundable: number;
   returnTerm: string;
+  returnStudent?: string;
 }) {
   if (refundable <= 0) return null;
 
@@ -23,6 +25,7 @@ export function RefundForm({
       <form action={refundPayment} className="mt-2 w-64 space-y-2 rounded-md border border-line bg-[var(--color-surface)] p-3 shadow-sm">
         <input type="hidden" name="paymentId" value={paymentId} />
         <input type="hidden" name="returnTerm" value={returnTerm} />
+        <input type="hidden" name="returnStudent" value={returnStudent ?? ""} />
         <p className="text-[11px] leading-4 text-muted">
           Reimburse up to <span className="font-semibold text-ink">{formatKES(refundable)}</span> for{" "}
           <span className="font-mono">{receiptNo}</span>. A compensating ledger entry is posted; the

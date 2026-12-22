@@ -8,7 +8,7 @@ import { requireCapability } from "@/lib/auth/guard";
 import { requireSchool } from "@/lib/data/school";
 import { logAudit } from "@/lib/actions/audit";
 import { requireModule } from "@/lib/rbac";
-import { refundableAmount } from "@/lib/domain/ledger";
+import { refundableAmount, reversalReference } from "@/lib/domain/ledger";
 
 const refundSchema = z.object({
   paymentId: z.string().trim().min(1, "Payment not found."),
@@ -27,7 +27,7 @@ function refresh(studentId: string) {
 }
 
 const removeChargeSchema = z.object({
-  chargeId: z.string().trim().min(1, "Charge not found."),
+  ledgerEntryId: z.string().trim().min(1, "Ledger entry not found."),
   reason: z.string().trim().min(3, "Enter a reason for removing the charge.").max(200),
 });
 
@@ -41,55 +41,54 @@ export async function removeCharge(formData: FormData) {
   if (!requireModule(school.modules, "FINANCE")) redirect("/forbidden");
 
   const parsed = removeChargeSchema.safeParse({
-    chargeId: formData.get("chargeId"),
+    ledgerEntryId: formData.get("ledgerEntryId"),
     reason: formData.get("reason"),
   });
   if (!parsed.success) {
     financeError(parsed.error.issues[0]?.message ?? "Check the form and try again.");
   }
 
-  const charge = await db.charge.findFirst({
-    where: { id: parsed.data.chargeId, schoolId: school.id },
+  const entry = await db.ledgerEntry.findFirst({
+    where: { id: parsed.data.ledgerEntryId, schoolId: school.id },
     include: {
-      items: true,
-      student: { select: { id: true, firstName: true, lastName: true, admNo: true } },
-      term: { select: { id: true, label: true, year: true } },
-      ledgerEntries: { select: { type: true, amount: true } },
+      charge: {
+        include: {
+          items: true,
+          student: { select: { id: true, firstName: true, lastName: true, admNo: true } },
+          term: { select: { id: true, label: true, year: true } },
+        },
+      },
     },
   });
-  if (!charge) financeError("Charge not found.");
+  if (!entry) financeError("Charge not found.");
 
-  const movements = charge.ledgerEntries;
-  if (movements.some((entry) => entry.type === "REVERSAL")) {
-    financeError("This charge has already been removed.");
-  }
-  if (movements.some((entry) => entry.type === "PAYMENT" || entry.type === "REFUND")) {
-    financeError("This charge has payments or refunds attached. Refund them before removing the charge.");
-  }
+  if (entry.type !== "CHARGE") financeError("Selected entry is not a charge.");
+  if (!entry.chargeId || !entry.charge) financeError("Charge details not found.");
 
-  const billed = movements
-    .filter((entry) => entry.type === "CHARGE")
-    .reduce((sum, entry) => sum + entry.amount, 0);
-  const total = billed > 0 ? billed : charge.items.reduce((sum, item) => sum + item.amount, 0);
-  if (total <= 0) financeError("This charge has no amount to remove.");
+  const reference = reversalReference(entry.id, entry.createdAt);
+  const existingReversal = await db.ledgerEntry.findFirst({
+    where: {
+      schoolId: school.id,
+      type: "REVERSAL",
+      reference,
+    },
+    select: { id: true },
+  });
+  if (existingReversal) financeError("This charge entry has already been reversed.");
 
   try {
-    await db.$transaction(async (tx) => {
-      await tx.ledgerEntry.create({
-        data: {
-          schoolId: school.id,
-          studentId: charge.studentId,
-          termId: charge.termId,
-          type: "REVERSAL",
-          amount: total,
-          description: `Charge removal: ${parsed.data.reason}`,
-          reference: charge.id,
-          chargeId: charge.id,
-          recordedById: user.id,
-        },
-      });
-
-      await tx.charge.delete({ where: { id: charge.id } });
+    await db.ledgerEntry.create({
+      data: {
+        schoolId: school.id,
+        studentId: entry.studentId,
+        termId: entry.termId,
+        type: "REVERSAL",
+        amount: entry.amount,
+        description: `Charge reversal: ${parsed.data.reason}`,
+        reference,
+        chargeId: entry.chargeId,
+        recordedById: user.id,
+      },
     });
   } catch (error) {
     console.error("charge removal failed", error);
@@ -103,16 +102,21 @@ export async function removeCharge(formData: FormData) {
     role: user.role,
     action: "charge.removed",
     entityType: "charge",
-    entityId: charge.id,
-    summary: `Removed ${total} KES charge for ${charge.student.firstName} ${charge.student.lastName} (${charge.student.admNo}) (${charge.term.label} ${charge.term.year}) — ${parsed.data.reason}`,
+    entityId: entry.chargeId,
+    summary: `Removed ${entry.amount} KES charge for ${entry.charge.student.firstName} ${entry.charge.student.lastName} (${entry.charge.student.admNo}) (${entry.charge.term.label} ${entry.charge.term.year}) — ${parsed.data.reason}`,
     diff: {
-      before: { total, items: charge.items.length },
-      after: { reversed: total },
+      before: { total: entry.amount, items: entry.charge.items.length },
+      after: { reversed: entry.amount },
     },
   });
 
-  refresh(charge.studentId);
-  redirect(`/finance?removed=1&term=${encodeURIComponent(charge.termId)}`);
+  refresh(entry.studentId);
+  const returnStudent = String(formData.get("returnStudent") || "").trim();
+  redirect(
+    returnStudent
+      ? `/students/${encodeURIComponent(returnStudent)}?removed=1`
+      : `/finance?removed=1&term=${encodeURIComponent(entry.termId)}`,
+  );
 }
 
 export async function refundPayment(formData: FormData) {
@@ -121,7 +125,13 @@ export async function refundPayment(formData: FormData) {
   if (!requireModule(school.modules, "FINANCE")) redirect("/forbidden");
 
   const returnTerm = String(formData.get("returnTerm") || "").trim();
+  const returnStudent = String(formData.get("returnStudent") || "").trim();
   const destination = (query: string) => {
+    if (returnStudent) {
+      const params = new URLSearchParams();
+      params.set(query, "1");
+      return `/students/${encodeURIComponent(returnStudent)}?${params.toString()}`;
+    }
     const params = new URLSearchParams();
     if (returnTerm) params.set("term", returnTerm);
     params.set(query, "1");
@@ -163,7 +173,7 @@ export async function refundPayment(formData: FormData) {
   if (parsed.data.amount > remaining) {
     redirect(
       destination("error") +
-        `&message=${encodeURIComponent(`Refund cannot exceed the unrefunded amount of ${remaining} KES.`)}`,
+      `&message=${encodeURIComponent(`Refund cannot exceed the unrefunded amount of ${remaining} KES.`)}`,
     );
   }
 
