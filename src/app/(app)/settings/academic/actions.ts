@@ -182,8 +182,7 @@ export async function deleteClass(formData: FormData) {
   if (klass._count.students > 0) {
     redirect(
       `/settings/academic?error=${encodeURIComponent(
-        `${klass.name} still has ${klass._count.students} learner${
-          klass._count.students === 1 ? "" : "s"
+        `${klass.name} still has ${klass._count.students} learner${klass._count.students === 1 ? "" : "s"
         }. Move them to another class first.`,
       )}`,
     );
@@ -387,6 +386,7 @@ export async function deleteSubject(formData: FormData) {
 
 const bandSchema = z.object({
   id: z.string().min(1),
+  label: z.string().trim().min(1, "Give the band a label.").max(12),
   name: z.string().trim().min(2, "Give the band a name.").max(60),
   minScore: z.coerce.number().int().min(0, "Scores start at 0.").max(100),
   maxScore: z.coerce.number().int().min(0, "Scores end at 100.").max(100),
@@ -399,6 +399,7 @@ export async function updateGradeBand(formData: FormData) {
 
   const parsed = bandSchema.safeParse({
     id: formData.get("id"),
+    label: formData.get("label"),
     name: formData.get("name"),
     minScore: formData.get("minScore"),
     maxScore: formData.get("maxScore"),
@@ -438,9 +439,15 @@ export async function updateGradeBand(formData: FormData) {
     );
   }
 
+  const duplicateLabel = others.find((other) => other.label.toUpperCase() === parsed.data.label.toUpperCase());
+  if (duplicateLabel) {
+    redirect(`/settings/academic?error=${encodeURIComponent(`The grade band label ${parsed.data.label} already exists.`)}`);
+  }
+
   await db.gradeBand.update({
     where: { id: parsed.data.id },
     data: {
+      label: parsed.data.label,
       name: parsed.data.name,
       minScore: parsed.data.minScore,
       maxScore: parsed.data.maxScore,
@@ -461,4 +468,170 @@ export async function updateGradeBand(formData: FormData) {
 
   refresh();
   redirect("/settings/academic?grades-updated=1");
+}
+
+const createBandSchema = z.object({
+  label: z.string().trim().min(1, "Give the band a label.").max(12),
+  name: z.string().trim().min(2, "Give the band a name.").max(60),
+  minScore: z.coerce.number().int().min(0).max(100),
+  maxScore: z.coerce.number().int().min(0).max(100),
+  points: z.coerce.number().int().min(0).max(20),
+  color: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "Choose a valid color.").optional().default("#E8F0EC"),
+});
+
+export async function createGradeBand(formData: FormData) {
+  const user = await requireCapability("academic.manage");
+  const school = await requireSchool();
+
+  const parsed = createBandSchema.safeParse({
+    label: formData.get("label"),
+    name: formData.get("name"),
+    minScore: formData.get("minScore"),
+    maxScore: formData.get("maxScore"),
+    points: formData.get("points"),
+    color: formData.get("color") || "#E8F0EC",
+  });
+
+  if (!parsed.success) {
+    redirect(`/settings/academic?error=${encodeURIComponent(parsed.error.issues[0]?.message ?? "Check the grade band.")}`);
+  }
+  if (parsed.data.minScore > parsed.data.maxScore) {
+    redirect(`/settings/academic?error=${encodeURIComponent("The minimum score cannot exceed the maximum.")}`);
+  }
+
+  const existing = await db.gradeBand.findMany({
+    where: { schoolId: school.id },
+    select: { label: true, minScore: true, maxScore: true, sortOrder: true },
+  });
+  if (existing.some((band) => band.label.toUpperCase() === parsed.data.label.toUpperCase())) {
+    redirect(`/settings/academic?error=${encodeURIComponent(`The grade band label ${parsed.data.label} already exists.`)}`);
+  }
+  const overlap = existing.find(
+    (band) => parsed.data.minScore <= band.maxScore && parsed.data.maxScore >= band.minScore,
+  );
+  if (overlap) {
+    redirect(`/settings/academic?error=${encodeURIComponent(`This range overlaps ${overlap.label} (${overlap.minScore}–${overlap.maxScore}).`)}`);
+  }
+
+  const band = await db.gradeBand.create({
+    data: {
+      schoolId: school.id,
+      label: parsed.data.label,
+      name: parsed.data.name,
+      minScore: parsed.data.minScore,
+      maxScore: parsed.data.maxScore,
+      points: parsed.data.points,
+      color: parsed.data.color,
+      sortOrder: existing.length ? Math.max(...existing.map((item) => item.sortOrder)) + 1 : 0,
+    },
+  });
+
+  await logAudit({
+    schoolId: school.id,
+    actorId: user.id,
+    actorName: user.name,
+    role: user.role,
+    action: "gradeband.created",
+    entityType: "grade-band",
+    entityId: band.id,
+    summary: `Added grade band ${band.label} (${band.minScore}–${band.maxScore})`,
+  });
+
+  refresh();
+  redirect("/settings/academic?grades-updated=1");
+}
+
+export async function deleteGradeBand(formData: FormData) {
+  const user = await requireCapability("academic.manage");
+  const school = await requireSchool();
+  const id = String(formData.get("id") || "");
+  if (!id) redirect("/settings/academic?error=Grade%20band%20not%20found.");
+
+  const bands = await db.gradeBand.findMany({
+    where: { schoolId: school.id },
+    select: { id: true, label: true },
+  });
+  if (bands.length <= 1) {
+    redirect(`/settings/academic?error=${encodeURIComponent("A school must keep at least one grading band.")}`);
+  }
+
+  const band = bands.find((item) => item.id === id);
+  if (!band) redirect("/settings/academic?error=Grade%20band%20not%20found.");
+
+  await db.gradeBand.delete({ where: { id: band.id } });
+  await logAudit({
+    schoolId: school.id,
+    actorId: user.id,
+    actorName: user.name,
+    role: user.role,
+    action: "gradeband.deleted",
+    entityType: "grade-band",
+    entityId: band.id,
+    summary: `Removed grade band ${band.label}`,
+  });
+
+  refresh();
+  redirect("/settings/academic?grades-updated=1");
+}
+
+/* ---------------------------- Assessment Weights ---------------------------- */
+
+const assessmentWeightSchema = z.object({
+  CAT: z.coerce.number().int().min(0).max(100),
+  MID_TERM: z.coerce.number().int().min(0).max(100),
+  END_TERM: z.coerce.number().int().min(0).max(100),
+  MOCK: z.coerce.number().int().min(0).max(100),
+});
+
+export async function updateAssessmentWeights(formData: FormData) {
+  const user = await requireCapability("academic.manage");
+  const school = await requireSchool();
+
+  const parsed = assessmentWeightSchema.safeParse({
+    CAT: formData.get("CAT"),
+    MID_TERM: formData.get("MID_TERM"),
+    END_TERM: formData.get("END_TERM"),
+    MOCK: formData.get("MOCK"),
+  });
+
+  if (!parsed.success) {
+    redirect(`/settings/academic?error=${encodeURIComponent(parsed.error.issues[0]?.message ?? "Check assessment weights.")}`);
+  }
+
+  const weights = parsed.data;
+  const total = Object.values(weights).reduce((sum, weight) => sum + weight, 0);
+  if (total !== 100) {
+    redirect(`/settings/academic?error=${encodeURIComponent(`Assessment weights must total 100%. Currently they total ${total}%.`)}`);
+  }
+
+  const definitions = [
+    { key: "CAT", label: "Continuous Assessment", weight: weights.CAT, sortOrder: 1 },
+    { key: "MID_TERM", label: "Mid-Term Assessment", weight: weights.MID_TERM, sortOrder: 2 },
+    { key: "END_TERM", label: "End-Term Examination", weight: weights.END_TERM, sortOrder: 3 },
+    { key: "MOCK", label: "Mock Examination", weight: weights.MOCK, sortOrder: 4 },
+  ];
+
+  await db.$transaction(async (tx) => {
+    for (const definition of definitions) {
+      await tx.assessmentWeight.upsert({
+        where: { schoolId_key: { schoolId: school.id, key: definition.key } },
+        create: { schoolId: school.id, ...definition },
+        update: { label: definition.label, weight: definition.weight, sortOrder: definition.sortOrder },
+      });
+    }
+  });
+
+  await logAudit({
+    schoolId: school.id,
+    actorId: user.id,
+    actorName: user.name,
+    role: user.role,
+    action: "assessment_weights.updated",
+    entityType: "academic-settings",
+    entityId: school.id,
+    summary: `Updated assessment weights: CAT ${weights.CAT}%, Mid-Term ${weights.MID_TERM}%, End-Term ${weights.END_TERM}%, Mock ${weights.MOCK}%`,
+  });
+
+  refresh();
+  redirect("/settings/academic?weights-updated=1");
 }

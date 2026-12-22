@@ -110,6 +110,15 @@ export async function completeSetup(
         data: DEFAULT_GRADE_BANDS.map((band) => ({ ...band, schoolId: school.id })),
       });
 
+      await tx.assessmentWeight.createMany({
+        data: [
+          { schoolId: school.id, key: "CAT", label: "Continuous Assessment", weight: 20, sortOrder: 1 },
+          { schoolId: school.id, key: "MID_TERM", label: "Mid-Term Assessment", weight: 20, sortOrder: 2 },
+          { schoolId: school.id, key: "END_TERM", label: "End-Term Examination", weight: 60, sortOrder: 3 },
+          { schoolId: school.id, key: "MOCK", label: "Mock Examination", weight: 0, sortOrder: 4 },
+        ],
+      });
+
       const term = await tx.term.create({
         data: {
           schoolId: school.id,

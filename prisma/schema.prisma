@@ -149,70 +149,71 @@ enum ModuleKey {
 }
 
 model School {
-  id              String    @id @default(cuid())
-  name            String
-  legalName       String    @default("")
-  code            String    @default("")
-  county          String    @default("")
-  subCounty       String    @default("")
-  address         String    @default("")
-  phone           String    @default("")
-  email           String    @default("")
-  website         String    @default("")
-  motto           String    @default("")
-  logoUrl         String?
-  primaryColor    String    @default("#1E4D40")
+  id               String    @id @default(cuid())
+  name             String
+  legalName        String    @default("")
+  code             String    @default("")
+  county           String    @default("")
+  subCounty        String    @default("")
+  address          String    @default("")
+  phone            String    @default("")
+  email            String    @default("")
+  website          String    @default("")
+  motto            String    @default("")
+  logoUrl          String?
+  primaryColor     String    @default("#1E4D40")
   setupCompletedAt DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
-  users         User[]
-  staff         StaffMember[]
-  terms         Term[]
-  classes       SchoolClass[]
-  subjects      Subject[]
-  students      Student[]
-  exams         Exam[]
-  feeStructures FeeStructure[]
-  charges       Charge[]
-  payments      Payment[]
-  ledgerEntries LedgerEntry[]
-  timetables    Timetable[]
-  attendances   Attendance[]
+  users             User[]
+  staff             StaffMember[]
+  terms             Term[]
+  classes           SchoolClass[]
+  subjects          Subject[]
+  students          Student[]
+  exams             Exam[]
+  feeStructures     FeeStructure[]
+  charges           Charge[]
+  payments          Payment[]
+  ledgerEntries     LedgerEntry[]
+  timetables        Timetable[]
+  attendances       Attendance[]
   disciplineRecords DisciplineRecord[]
-  lessonPlans   LessonPlan[]
-  inventoryItems InventoryItem[]
-  communications ParentCommunication[]
-  audits        AuditLog[]
-  modules       ModuleToggle[]
-  gradeBands    GradeBand[]
+  lessonPlans       LessonPlan[]
+  inventoryItems    InventoryItem[]
+  communications    ParentCommunication[]
+  audits            AuditLog[]
+  modules           ModuleToggle[]
+  gradeBands        GradeBand[]
+  assessmentWeights AssessmentWeight[]
 }
 
 model User {
-  id                 String     @id @default(cuid())
+  id                 String       @id @default(cuid())
   schoolId           String
-  school             School     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  school             School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   email              String
   passwordHash       String
   name               String
   role               Role
-  status             UserStatus @default(ACTIVE)
-  staffId            String?    @unique
+  status             UserStatus   @default(ACTIVE)
+  staffId            String?      @unique
   staff              StaffMember? @relation(fields: [staffId], references: [id], onDelete: SetNull)
-  mustChangePassword Boolean    @default(false)
-  failedAttempts     Int        @default(0)
+  mustChangePassword Boolean      @default(false)
+  failedAttempts     Int          @default(0)
   lockedUntil        DateTime?
   lastLoginAt        DateTime?
-  createdAt          DateTime   @default(now())
-  updatedAt          DateTime   @updatedAt
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
 
   sessions          Session[]
-  paymentsRecorded  Payment[]  @relation("PaymentRecorder")
-  ledgerEntries     LedgerEntry[] @relation("LedgerRecorder")
-  attendances       Attendance[] @relation("AttendanceRecorder")
-  disciplineRecords DisciplineRecord[] @relation("DisciplineReporter")
+  paymentsRecorded  Payment[]             @relation("PaymentRecorder")
+  ledgerEntries     LedgerEntry[]         @relation("LedgerRecorder")
+  attendances       Attendance[]          @relation("AttendanceRecorder")
+  disciplineRecords DisciplineRecord[]    @relation("DisciplineReporter")
   communications    ParentCommunication[] @relation("CommunicationSender")
-  audits            AuditLog[] @relation("AuditActor")
+  audits            AuditLog[]            @relation("AuditActor")
 
   @@unique([schoolId, email])
   @@index([schoolId])
@@ -233,28 +234,28 @@ model Session {
 }
 
 model StaffMember {
-  id         String      @id @default(cuid())
-  schoolId   String
-  school     School      @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  name       String
-  initials   String
-  tsc        String      @default("")
-  role       Role
-  status     StaffStatus @default(ACTIVE)
-  maxPerDay  Int         @default(0)
-  phone      String      @default("")
-  email      String      @default("")
-  joinedAt   DateTime    @default(now())
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
+  id        String      @id @default(cuid())
+  schoolId  String
+  school    School      @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  name      String
+  initials  String
+  tsc       String      @default("")
+  role      Role
+  status    StaffStatus @default(ACTIVE)
+  maxPerDay Int         @default(0)
+  phone     String      @default("")
+  email     String      @default("")
+  joinedAt  DateTime    @default(now())
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
 
-  user              User?
-  subjects          StaffSubject[]
-  classes           StaffClass[]
-  allocations       Allocation[]
-  lessons           Lesson[]
-  lessonPlans       LessonPlan[]
-  classTeacherOf    SchoolClass[] @relation("ClassTeacher")
+  user           User?
+  subjects       StaffSubject[]
+  classes        StaffClass[]
+  allocations    Allocation[]
+  lessons        Lesson[]
+  lessonPlans    LessonPlan[]
+  classTeacherOf SchoolClass[]  @relation("ClassTeacher")
 
   @@index([schoolId])
 }
@@ -278,18 +279,18 @@ model StaffClass {
 }
 
 model SchoolClass {
-  id             String @id @default(cuid())
+  id             String       @id @default(cuid())
   schoolId       String
-  school         School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  school         School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   name           String
   level          String
-  stream         String @default("")
-  room           String @default("")
-  capacity       Int    @default(40)
+  stream         String       @default("")
+  room           String       @default("")
+  capacity       Int          @default(40)
   classTeacherId String?
   classTeacher   StaffMember? @relation("ClassTeacher", fields: [classTeacherId], references: [id], onDelete: SetNull)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
 
   students         Student[]
   staffAssignments StaffClass[]
@@ -305,14 +306,14 @@ model SchoolClass {
 }
 
 model Subject {
-  id        String  @id @default(cuid())
+  id        String   @id @default(cuid())
   schoolId  String
-  school    School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   code      String
   name      String
-  colorBg   String  @default("#E8F0EC")
-  colorFg   String  @default("#1E4D40")
-  core      Boolean @default(false)
+  colorBg   String   @default("#E8F0EC")
+  colorFg   String   @default("#1E4D40")
+  core      Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -353,33 +354,33 @@ model Term {
 }
 
 model Student {
-  id              String        @id @default(cuid())
-  schoolId        String
-  school          School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  admNo           String
-  firstName       String
-  lastName        String
-  gender          Gender
-  classId         String?
-  class           SchoolClass?  @relation(fields: [classId], references: [id], onDelete: SetNull)
-  upi             String        @default("")
-  guardianName    String        @default("")
-  guardianPhone   String        @default("")
-  relation        String        @default("Guardian")
-  boarding        BoardingType  @default(DAY)
-  status          StudentStatus @default(ACTIVE)
-  attendancePresent Int         @default(0)
-  attendanceTotal   Int         @default(0)
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  id                String        @id @default(cuid())
+  schoolId          String
+  school            School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  admNo             String
+  firstName         String
+  lastName          String
+  gender            Gender
+  classId           String?
+  class             SchoolClass?  @relation(fields: [classId], references: [id], onDelete: SetNull)
+  upi               String        @default("")
+  guardianName      String        @default("")
+  guardianPhone     String        @default("")
+  relation          String        @default("Guardian")
+  boarding          BoardingType  @default(DAY)
+  status            StudentStatus @default(ACTIVE)
+  attendancePresent Int           @default(0)
+  attendanceTotal   Int           @default(0)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
-  marks         Mark[]
-  charges       Charge[]
-  payments      Payment[]
-  ledgerEntries LedgerEntry[]
-  attendances   Attendance[]
+  marks             Mark[]
+  charges           Charge[]
+  payments          Payment[]
+  ledgerEntries     LedgerEntry[]
+  attendances       Attendance[]
   disciplineRecords DisciplineRecord[]
-  communications ParentCommunication[]
+  communications    ParentCommunication[]
 
   @@unique([schoolId, admNo])
   @@index([schoolId, classId])
@@ -387,17 +388,17 @@ model Student {
 }
 
 model Allocation {
-  id             String @id @default(cuid())
+  id             String      @id @default(cuid())
   classId        String
   class          SchoolClass @relation(fields: [classId], references: [id], onDelete: Cascade)
   subjectId      String
-  subject        Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  subject        Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   teacherId      String
   teacher        StaffMember @relation(fields: [teacherId], references: [id], onDelete: Cascade)
-  periodsPerWeek Int    @default(4)
-  doubleBlocks   Int    @default(0)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  periodsPerWeek Int         @default(4)
+  doubleBlocks   Int         @default(0)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
 
   @@unique([classId, subjectId])
   @@index([teacherId])
@@ -462,12 +463,12 @@ model FeeStructure {
 }
 
 model FeeItem {
-  id             String @id @default(cuid())
+  id             String       @id @default(cuid())
   feeStructureId String
   feeStructure   FeeStructure @relation(fields: [feeStructureId], references: [id], onDelete: Cascade)
   name           String
   amount         Int
-  sortOrder      Int    @default(0)
+  sortOrder      Int          @default(0)
 }
 
 model Charge {
@@ -593,41 +594,41 @@ model Timetable {
 }
 
 model Lesson {
-  id          String    @id @default(cuid())
+  id          String      @id @default(cuid())
   timetableId String
-  timetable   Timetable @relation(fields: [timetableId], references: [id], onDelete: Cascade)
+  timetable   Timetable   @relation(fields: [timetableId], references: [id], onDelete: Cascade)
   classId     String
   class       SchoolClass @relation(fields: [classId], references: [id], onDelete: Cascade)
   subjectId   String
-  subject     Subject   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  subject     Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   teacherId   String
   teacher     StaffMember @relation(fields: [teacherId], references: [id], onDelete: Cascade)
   day         Int
   period      Int
-  length      Int       @default(1)
-  room        String    @default("")
+  length      Int         @default(1)
+  room        String      @default("")
 
   @@index([timetableId, classId])
   @@index([timetableId, teacherId])
 }
 
 model DisciplineRecord {
-  id            String              @id @default(cuid())
-  schoolId      String
-  school        School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  studentId     String
-  student       Student             @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  incidentDate  DateTime            @db.Date
-  category      String
-  severity      DisciplineSeverity  @default(MINOR)
-  description   String
-  actionTaken   String              @default("")
-  status        DisciplineStatus    @default(OPEN)
-  reportedById  String?
-  reportedBy    User?               @relation("DisciplineReporter", fields: [reportedById], references: [id], onDelete: SetNull)
-  resolvedAt    DateTime?
-  createdAt     DateTime            @default(now())
-  updatedAt     DateTime            @updatedAt
+  id           String             @id @default(cuid())
+  schoolId     String
+  school       School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  studentId    String
+  student      Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  incidentDate DateTime           @db.Date
+  category     String
+  severity     DisciplineSeverity @default(MINOR)
+  description  String
+  actionTaken  String             @default("")
+  status       DisciplineStatus   @default(OPEN)
+  reportedById String?
+  reportedBy   User?              @relation("DisciplineReporter", fields: [reportedById], references: [id], onDelete: SetNull)
+  resolvedAt   DateTime?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
 
   @@index([schoolId, incidentDate])
   @@index([schoolId, status])
@@ -635,25 +636,25 @@ model DisciplineRecord {
 }
 
 model LessonPlan {
-  id          String            @id @default(cuid())
-  schoolId    String
-  school      School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  termId      String
-  term        Term              @relation(fields: [termId], references: [id], onDelete: Cascade)
-  classId     String
-  class       SchoolClass       @relation(fields: [classId], references: [id], onDelete: Cascade)
-  subjectId   String
-  subject     Subject           @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  teacherId   String
-  teacher     StaffMember       @relation(fields: [teacherId], references: [id], onDelete: Cascade)
-  week        Int
-  title       String
-  objectives  String            @default("")
-  activities  String            @default("")
-  resources   String            @default("")
-  status      LessonPlanStatus  @default(DRAFT)
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
+  id         String           @id @default(cuid())
+  schoolId   String
+  school     School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  termId     String
+  term       Term             @relation(fields: [termId], references: [id], onDelete: Cascade)
+  classId    String
+  class      SchoolClass      @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subjectId  String
+  subject    Subject          @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teacherId  String
+  teacher    StaffMember      @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  week       Int
+  title      String
+  objectives String           @default("")
+  activities String           @default("")
+  resources  String           @default("")
+  status     LessonPlanStatus @default(DRAFT)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
 
   @@index([schoolId, termId])
   @@index([teacherId])
@@ -737,17 +738,30 @@ model ModuleToggle {
 }
 
 model GradeBand {
-  id        String  @id @default(cuid())
+  id        String @id @default(cuid())
   schoolId  String
-  school    School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  school    School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   label     String
   name      String
   minScore  Int
   maxScore  Int
   points    Int
-  color     String  @default("#E8F0EC")
-  sortOrder Int     @default(0)
+  color     String @default("#E8F0EC")
+  sortOrder Int    @default(0)
 
   @@unique([schoolId, label])
+  @@index([schoolId])
+}
+
+model AssessmentWeight {
+  id        String @id @default(cuid())
+  schoolId  String
+  school    School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  key       String
+  label     String
+  weight    Int
+  sortOrder Int    @default(0)
+
+  @@unique([schoolId, key])
   @@index([schoolId])
 }

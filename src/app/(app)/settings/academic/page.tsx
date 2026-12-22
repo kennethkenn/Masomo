@@ -30,7 +30,14 @@ import {
 } from "@/components/ui";
 import { ClassForm } from "./class-form";
 import { SubjectForm } from "./subject-form";
-import { deleteClass, deleteSubject, updateGradeBand } from "./actions";
+import {
+  createGradeBand,
+  deleteClass,
+  deleteGradeBand,
+  deleteSubject,
+  updateAssessmentWeights,
+  updateGradeBand,
+} from "./actions";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -42,6 +49,7 @@ const NOTICES: Record<string, string> = {
   "subject-updated": "Subject updated.",
   "subject-deleted": "Subject deleted.",
   "grades-updated": "Grade bands updated.",
+  "weights-updated": "Assessment weights updated.",
 };
 
 function noticeFor(params: Record<string, string | string[] | undefined>) {
@@ -62,7 +70,7 @@ export default async function AcademicSettingsPage({ searchParams }: { searchPar
   const notice = noticeFor(params);
   const canManage = can(user.role, "academic.manage");
 
-  const [classes, subjects, staff, bands, unassigned] = await Promise.all([
+  const [classes, subjects, staff, bands, assessmentWeights, unassigned] = await Promise.all([
     db.schoolClass.findMany({
       where: { schoolId: school.id },
       orderBy: [{ level: "asc" }, { name: "asc" }],
@@ -82,11 +90,19 @@ export default async function AcademicSettingsPage({ searchParams }: { searchPar
       select: { id: true, name: true },
     }),
     db.gradeBand.findMany({ where: { schoolId: school.id }, orderBy: { sortOrder: "asc" } }),
+    db.assessmentWeight.findMany({ where: { schoolId: school.id }, orderBy: { sortOrder: "asc" } }),
     db.student.count({ where: { schoolId: school.id, classId: null } }),
   ]);
 
   const teacherOptions = staff.map((member) => ({ id: member.id, name: member.name }));
   const assigned = classes.reduce((total, klass) => total + klass._count.students, 0);
+  const weightByKey = new Map(assessmentWeights.map((item) => [item.key, item.weight]));
+  const assessmentWeightDefaults = {
+    CAT: weightByKey.get("CAT") ?? 20,
+    MID_TERM: weightByKey.get("MID_TERM") ?? 20,
+    END_TERM: weightByKey.get("END_TERM") ?? 60,
+    MOCK: weightByKey.get("MOCK") ?? 0,
+  };
 
   return (
     <>
@@ -325,6 +341,26 @@ export default async function AcademicSettingsPage({ searchParams }: { searchPar
         <SectionHeading
           title="Grading bands"
           description="Score ranges used to grade marks and rank learners. Ranges must not overlap."
+          action={
+            canManage ? (
+              <details>
+                <summary className={buttonStyles("primary", "sm", "list-none [&::-webkit-details-marker]:hidden")}>
+                  <Plus className="size-3.5" /> Add band
+                </summary>
+                <form action={createGradeBand} className="mt-4 grid gap-3 rounded-md border border-line bg-canvas/50 p-4 sm:grid-cols-6">
+                  <Input name="label" maxLength={12} required placeholder="A" aria-label="Band label" className="h-9 text-xs" />
+                  <Input name="name" maxLength={60} required placeholder="Descriptor" aria-label="Band descriptor" className="h-9 text-xs sm:col-span-2" />
+                  <Input name="minScore" type="number" min={0} max={100} required placeholder="Min" aria-label="Minimum score" className="h-9 text-xs" />
+                  <Input name="maxScore" type="number" min={0} max={100} required placeholder="Max" aria-label="Maximum score" className="h-9 text-xs" />
+                  <Input name="points" type="number" min={0} max={20} required placeholder="Pts" aria-label="Points" className="h-9 text-xs" />
+                  <input name="color" type="color" defaultValue="#E8F0EC" className="h-9 w-full rounded-md border border-line p-1 sm:col-span-1" aria-label="Band color" />
+                  <div className="sm:col-span-6">
+                    <Button type="submit" variant="primary" size="sm">Add grading band</Button>
+                  </div>
+                </form>
+              </details>
+            ) : null
+          }
         />
         <TableShell className="mt-4">
           <table className="table table-hover mb-0">
@@ -342,12 +378,23 @@ export default async function AcademicSettingsPage({ searchParams }: { searchPar
               {bands.map((band) => (
                 <tr key={band.id}>
                   <Td>
-                    <span
-                      className="inline-flex size-8 items-center justify-center rounded-full text-xs font-bold"
-                      style={{ background: band.color, color: "#101828" }}
-                    >
-                      {band.label}
-                    </span>
+                    {canManage ? (
+                      <Input
+                        form={`band-${band.id}`}
+                        name="label"
+                        defaultValue={band.label}
+                        maxLength={12}
+                        className="h-8 w-20 text-xs font-bold"
+                        aria-label="Grade band label"
+                      />
+                    ) : (
+                      <span
+                        className="inline-flex size-8 items-center justify-center rounded-full text-xs font-bold"
+                        style={{ background: band.color, color: "#101828" }}
+                      >
+                        {band.label}
+                      </span>
+                    )}
                   </Td>
                   <Td>
                     {canManage ? (
@@ -414,20 +461,78 @@ export default async function AcademicSettingsPage({ searchParams }: { searchPar
                   </Td>
                   <Td>
                     {canManage ? (
-                      <Button form={`band-${band.id}`} type="submit" variant="secondary" size="sm">
-                        Save
-                      </Button>
+                      <div className="flex items-center justify-end gap-2">
+                        <Button form={`band-${band.id}`} type="submit" variant="secondary" size="sm">
+                          Save
+                        </Button>
+                        <details>
+                          <summary className="cursor-pointer list-none text-xs font-semibold text-danger [&::-webkit-details-marker]:hidden">
+                            Remove
+                          </summary>
+                          <form action={deleteGradeBand} className="mt-2">
+                            <input type="hidden" name="id" value={band.id} />
+                            <Button type="submit" variant="danger" size="sm">Confirm remove</Button>
+                          </form>
+                        </details>
+                      </div>
                     ) : null}
                   </Td>
                 </tr>
               ))}
             </tbody>
-        </table>
+          </table>
         </TableShell>
         <p className="mt-3 text-xs leading-5 text-muted">
           The defaults follow the CBC four-band scale (EE, ME, AE, BE). Adjust the cut-offs if your
           school reports differently.
         </p>
+      </Card>
+
+      {/* Assessment weights */}
+      <Card className="mt-6 p-6">
+        <SectionHeading
+          title="Assessment weights"
+          description="Set how CATs and examinations contribute to overall term results. The weights must total 100%."
+        />
+        {canManage ? (
+          <form action={updateAssessmentWeights} className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ["CAT", "Continuous Assessment", assessmentWeightDefaults.CAT],
+              ["MID_TERM", "Mid-Term Assessment", assessmentWeightDefaults.MID_TERM],
+              ["END_TERM", "End-Term Examination", assessmentWeightDefaults.END_TERM],
+              ["MOCK", "Mock Examination", assessmentWeightDefaults.MOCK],
+            ].map(([key, label, weight]) => (
+              <div key={String(key)}>
+                <label className="form-label" htmlFor={`weight-${key}`}>{String(label)}</label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    id={`weight-${key}`}
+                    name={String(key)}
+                    type="number"
+                    min={0}
+                    max={100}
+                    required
+                    defaultValue={Number(weight)}
+                    className="h-9 tabular"
+                  />
+                  <span className="text-sm font-semibold text-muted">%</span>
+                </div>
+              </div>
+            ))}
+            <div className="sm:col-span-2 lg:col-span-4">
+              <Button type="submit" variant="primary" size="sm">Save assessment weights</Button>
+            </div>
+          </form>
+        ) : (
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {Object.entries(assessmentWeightDefaults).map(([key, weight]) => (
+              <div key={key} className="rounded-md border border-line p-3">
+                <p className="text-xs text-muted">{key === "MID_TERM" ? "Mid-Term" : key === "END_TERM" ? "End-Term" : key === "CAT" ? "CAT" : "Mock"}</p>
+                <p className="mt-1 text-sm font-semibold text-ink">{weight}%</p>
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
     </>
   );
