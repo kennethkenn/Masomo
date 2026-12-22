@@ -6,13 +6,13 @@ import { getGradeBands, requireSchool } from "@/lib/data/school";
 import { db } from "@/lib/db";
 import { isScopedRole, requireModule } from "@/lib/rbac";
 import { gradeForScore } from "@/lib/domain/defaults";
-import { formatDate } from "@/lib/domain/format";
 import {
   Alert,
   Badge,
   Card,
   EmptyState,
   PageHeader,
+  Select,
   TableShell,
   Td,
   Th,
@@ -27,7 +27,7 @@ function one(value: string | string[] | undefined) {
   return (Array.isArray(value) ? value[0] : value) || "";
 }
 
-type Mode = "class-teacher" | "subject-teacher" | "school" | "none";
+type Scope = "all-students" | "by-class" | "by-subject";
 
 interface MarkRow {
   id: string;
@@ -65,7 +65,7 @@ export default async function ReportCardPage({
   if (!requireModule(school.modules, "REPORTS")) redirect("/forbidden");
   const params = await searchParams;
   const examId = one(params.exam);
-  const printAll = one(params.scope) === "all";
+  const scope = (one(params.scope) as Scope) || "all-students";
   const selectedClassId = one(params.class);
   const selectedSubjectId = one(params.subject);
   const isTeacher = isScopedRole(user.role);
@@ -91,19 +91,15 @@ export default async function ReportCardPage({
       }) : [],
     ]);
 
-  const isClassTeacher = classTeacherClasses.length > 0;
-  const isSubjectTeacher = allocations.length > 0;
-
-  let mode: Mode;
-  if (!isTeacher) {
-    mode = "school";
-  } else if (isClassTeacher) {
-    mode = "class-teacher";
-  } else if (isSubjectTeacher) {
-    mode = "subject-teacher";
-  } else {
-    mode = "none";
-  }
+  // Classes/subjects the user may report on.
+  const reportableClasses =
+    isTeacher
+      ? scope === "by-subject"
+        ? [...new Map(allocations.map((a) => [a.class.id, a.class])).values()]
+        : classTeacherClasses
+      : classes;
+  const reportableSubjects =
+    isTeacher ? [...new Map(allocations.map((a) => [a.subject.id, a.subject])).values()] : [];
 
   const activeTerm = terms.find((t) => t.isActive);
   if (!activeTerm) {
@@ -145,161 +141,153 @@ export default async function ReportCardPage({
       ? [{ id: targetExam.id, name: targetExam.name, maxMarks: targetExam.maxMarks }, ...termExams]
       : termExams;
 
-  // ---------------- Class-teacher / school: one sheet per student, all subjects ----------------
-  const reportClasses = mode === "class-teacher" ? classTeacherClasses : classes;
-  const students =
-    targetExam && reportClasses.length > 0
-      ? await db.student.findMany({
-          where: {
-            schoolId: school.id,
-            status: "ACTIVE",
-            classId: { in: reportClasses.map((c) => c.id) },
-          },
-          orderBy: [{ class: { level: "asc" } }, { lastName: "asc" }, { firstName: "asc" }],
-          include: {
-            class: { select: { id: true, name: true } },
-            marks: {
-              where: { examId: targetExam.id },
-              include: { subject: { select: { name: true, code: true } } },
-            },
-          },
-          take: 500,
-        })
-      : [];
+  const SCOPE_OPTIONS: { value: Scope; label: string; hint: string }[] = [
+    { value: "all-students", label: "All students", hint: "One report card per learner, every subject" },
+    { value: "by-class", label: "By class", hint: "Pick a class; one report card per learner" },
+    { value: "by-subject", label: "By subject", hint: "Pick a subject; ranked results per class" },
+  ];
 
-  const studentRows = students.map((student) => {
-    const marks = buildMarks(student.marks, bands);
-    const validScores = marks.filter((m) => m.score != null && !m.absent);
-    const total = validScores.reduce((sum, m) => sum + (m.score ?? 0), 0);
-    const mean = validScores.length ? total / validScores.length : null;
-    return { student, marks, validCount: validScores.length, total, mean };
-  });
+  // ---------------- Load data for per-student views (all-students / by-class) ----------------
+  let studentRows: {
+    student: any;
+    marks: MarkRow[];
+    validCount: number;
+    total: number;
+    mean: number | null;
+    classRank: number | null;
+    classSize: number;
+  }[] = [];
 
-  const rankGroups = new Map<string, { mean: number | null }[]>();
-  for (const row of studentRows) {
-    const key = row.student.classId ?? "__unassigned__";
-    const group = rankGroups.get(key) ?? [];
-    group.push({ mean: row.mean });
-    rankGroups.set(key, group);
-  }
-  const rankedReport = studentRows.map((row) => {
-    const group = rankGroups.get(row.student.classId ?? "__unassigned__") ?? [];
-    const ranked = group.filter((r) => r.mean != null).sort((a, b) => b.mean! - a.mean!);
-    return {
-      ...row,
-      classRank: row.mean != null ? ranked.indexOf({ mean: row.mean }) + 1 : null,
-      classSize: ranked.length,
-    };
-  });
+  if ((scope === "all-students" || scope === "by-class") && targetExam && reportableClasses.length) {
+    const classIds = scope === "by-class" && selectedClassId ? [selectedClassId] : reportableClasses.map((c) => c.id);
+    const students = await db.student.findMany({
+      where: {
+        schoolId: school.id,
+        status: "ACTIVE",
+        classId: { in: classIds },
+      },
+      orderBy: [{ class: { level: "asc" } }, { lastName: "asc" }, { firstName: "asc" }],
+      include: {
+        class: { select: { id: true, name: true } },
+        marks: {
+          where: { examId: targetExam.id },
+          include: { subject: { select: { name: true, code: true } } },
+        },
+      },
+      take: 500,
+    });
 
-  interface SubjectRow {
-  student: any;
-  score: number | null;
-  absent: boolean;
-  band: { label: string; name: string } | null;
-  rank: number | null;
-}
+    const rows = students.map((student) => {
+      const marks = buildMarks(student.marks, bands);
+      const validScores = marks.filter((m) => m.score != null && !m.absent);
+      const total = validScores.reduce((sum, m) => sum + (m.score ?? 0), 0);
+      const mean = validScores.length ? total / validScores.length : null;
+      return { student, marks, validCount: validScores.length, total, mean };
+    });
 
-interface SubjectSelection {
-  class: any;
-  subject: any;
-  students: SubjectRow[];
-  stats: {
-    assessed: number;
-    average: number | null;
-    high: number | null;
-    low: number | null;
-  };
-}
-
-// ---------------- Subject-teacher: per class, subject taught ----------------
-const allAllocations = allocations.map((a) => ({ class: a.class, subject: a.subject }));
-
-async function loadSubjectSelection(
-  classId: string,
-  subjectId: string,
-): Promise<SubjectSelection | null> {
-  const selClass = classes.find((c) => c.id === classId);
-  const selSubject = allAllocations.find(
-    (a) => a.class.id === classId && a.subject.id === subjectId,
-  )?.subject;
-  if (!selClass || !selSubject || !targetExam) return null;
-
-  const studentsInClass = await db.student.findMany({
-    where: {
-      schoolId: school.id,
-      status: "ACTIVE",
-      classId: selClass.id,
-    },
-    orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
-    include: { class: { select: { id: true, name: true } } },
-  });
-  const marks = await db.mark.findMany({
-    where: {
-      examId: targetExam.id,
-      subjectId: selSubject.id,
-      studentId: { in: studentsInClass.map((s) => s.id) },
-    },
-    include: { student: { select: { id: true } } },
-  });
-  const markByStudent = new Map<string, any>();
-  for (const m of marks) markByStudent.set(m.studentId, m);
-
-  const rows: SubjectRow[] = studentsInClass.map((student) => {
-    const m = markByStudent.get(student.id) ?? {};
-    const band =
-      !m.absent && m.score != null ? gradeForScore(m.score, bands) : null;
-    return { student, score: m.score, absent: m.absent, band, rank: null };
-  });
-  const scored = rows.filter((r) => r.score != null && !r.absent);
-  const average =
-    scored.length > 0
-      ? scored.reduce((sum, r) => sum + (r.score as number), 0) / scored.length
-      : null;
-  const sorted = [...scored].sort((a, b) => (b.score as number) - (a.score as number));
-  rows.forEach((row) => {
-    row.rank =
-      row.score != null && !row.absent ? sorted.indexOf(row) + 1 : null;
-  });
-
-  return {
-    class: selClass,
-    subject: selSubject,
-    students: rows,
-    stats: {
-      assessed: scored.length,
-      average,
-      high: sorted[0]?.score ?? null,
-      low: sorted[sorted.length - 1]?.score ?? null,
-    },
-  };
-}
-
-let subjectSelection: SubjectSelection | null = null;
-let allSelections: SubjectSelection[] = [];
-
-if (mode === "subject-teacher" && targetExam) {
-  const defaultClass = allAllocations[0]?.class?.id ?? "";
-  const classId = selectedClassId || defaultClass;
-  const classForSubjects = allAllocations.find((a) => a.class.id === classId);
-  const subjectId =
-    selectedSubjectId ||
-    (classForSubjects ? classForSubjects.subject.id : "");
-
-  if (printAll) {
-    for (const alloc of allAllocations) {
-      const selection = await loadSubjectSelection(alloc.class.id, alloc.subject.id);
-      if (selection) allSelections.push(selection);
+    const rankGroups = new Map<string, { mean: number | null }[]>();
+    for (const row of rows) {
+      const key = row.student.classId ?? "__unassigned__";
+      const group = rankGroups.get(key) ?? [];
+      group.push({ mean: row.mean });
+      rankGroups.set(key, group);
     }
-  } else {
-    subjectSelection = await loadSubjectSelection(classId, subjectId);
+    studentRows = rows.map((row) => {
+      const group = rankGroups.get(row.student.classId ?? "__unassigned__") ?? [];
+      const ranked = group.filter((r) => r.mean != null).sort((a, b) => b.mean! - a.mean!);
+      return {
+        ...row,
+        classRank: row.mean != null ? ranked.indexOf({ mean: row.mean }) + 1 : null,
+        classSize: ranked.length,
+      };
+    });
   }
-}
 
-const canPrint =
-  targetExam &&
-  ((mode === "class-teacher" || mode === "school") && rankedReport.length > 0 ||
-    (mode === "subject-teacher" && (printAll ? allSelections.length > 0 : subjectSelection)));
+  // ---------------- Load data for by-subject view ----------------
+  interface SubjectRow {
+    student: any;
+    score: number | null;
+    absent: boolean;
+    band: { label: string; name: string } | null;
+    rank: number | null;
+  }
+  interface SubjectSelection {
+    class: any;
+    subject: any;
+    students: SubjectRow[];
+    stats: { assessed: number; average: number | null; high: number | null; low: number | null };
+  }
+
+  async function loadSubjectSelection(classId: string, subjectId: string): Promise<SubjectSelection | null> {
+    const selClass = reportableClasses.find((c) => c.id === classId);
+    const selSubject = reportableSubjects.find((s) => s.id === subjectId);
+    if (!selClass || !selSubject || !targetExam) return null;
+
+    const studentsInClass = await db.student.findMany({
+      where: { schoolId: school.id, status: "ACTIVE", classId: selClass.id },
+      orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+    });
+    const marks = await db.mark.findMany({
+      where: {
+        examId: targetExam.id,
+        subjectId: selSubject.id,
+        studentId: { in: studentsInClass.map((s) => s.id) },
+      },
+    });
+    const markByStudent = new Map<string, any>();
+    for (const m of marks) markByStudent.set(m.studentId, m);
+
+    const rows: SubjectRow[] = studentsInClass.map((student) => {
+      const m = markByStudent.get(student.id) ?? {};
+      const band = !m.absent && m.score != null ? gradeForScore(m.score, bands) : null;
+      return { student, score: m.score, absent: m.absent, band, rank: null };
+    });
+    const scored = rows.filter((r) => r.score != null && !r.absent);
+    const average =
+      scored.length > 0
+        ? scored.reduce((sum, r) => sum + (r.score as number), 0) / scored.length
+        : null;
+    const sorted = [...scored].sort((a, b) => (b.score as number) - (a.score as number));
+    rows.forEach((row) => {
+      row.rank = row.score != null && !row.absent ? sorted.indexOf(row) + 1 : null;
+    });
+
+    return {
+      class: selClass,
+      subject: selSubject,
+      students: rows,
+      stats: {
+        assessed: scored.length,
+        average,
+        high: sorted[0]?.score ?? null,
+        low: sorted[sorted.length - 1]?.score ?? null,
+      },
+    };
+  }
+
+  let subjectSelection: SubjectSelection | null = null;
+  let allSelections: SubjectSelection[] = [];
+  const printAll = one(params.print) === "all";
+
+  if (scope === "by-subject" && targetExam && reportableClasses.length && reportableSubjects.length) {
+    const classId = selectedClassId || reportableClasses[0].id;
+    const classForSubjects = allocations.find((a) => a.class.id === classId);
+    const subjectId = selectedSubjectId || (classForSubjects ? classForSubjects.subject.id : "");
+
+    if (printAll) {
+      for (const alloc of allocations) {
+        const selection = await loadSubjectSelection(alloc.class.id, alloc.subject.id);
+        if (selection) allSelections.push(selection);
+      }
+    } else {
+      subjectSelection = await loadSubjectSelection(classId, subjectId);
+    }
+  }
+
+  const canPrint =
+    targetExam &&
+    ((scope === "all-students" || scope === "by-class") && studentRows.length > 0 ||
+      (scope === "by-subject" && (printAll ? allSelections.length > 0 : subjectSelection)));
 
   return (
     <>
@@ -316,12 +304,12 @@ const canPrint =
           }
         />
 
-        {mode === "none" ? (
+        {!isTeacher && reportableClasses.length === 0 ? (
           <div className="p-6">
             <EmptyState
               icon={Users}
-              title="No classes assigned"
-              description="Report cards open once you are assigned to a class and subject."
+              title="No classes"
+              description="Create classes under Academic Structure before generating report cards."
             />
           </div>
         ) : !targetExam ? (
@@ -332,266 +320,283 @@ const canPrint =
               description="Publish an exam first so report cards can be generated."
             />
           </div>
-        ) : mode === "class-teacher" || mode === "school" ? (
+        ) : (
           <>
-            {examOptions.length > 1 ? (
-              <form method="get" className="mb-6 flex flex-wrap items-center gap-2">
-                <select
+            <div className="mb-6 rounded-md border border-line p-4">
+              <form method="get" className="flex flex-wrap items-center gap-3">
+                <Select
+                  name="scope"
+                  defaultValue={scope}
+                  aria-label="Report scope"
+                  className="w-auto min-w-52"
+                >
+                  {SCOPE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
+                <Select
                   name="exam"
                   aria-label="Exam"
-                  className="form-select border-line text-xs"
+                  className="w-auto min-w-44"
                   defaultValue={targetExam.id}
                 >
                   {examOptions.map((exam) => (
-                    <option key={exam.id} value={exam.id}>
-                      {exam.name}
-                    </option>
+                    <option key={exam.id} value={exam.id}>{exam.name}</option>
                   ))}
-                </select>
+                </Select>
+                {(scope === "by-class" || scope === "by-subject") && reportableClasses.length > 0 && (
+                  <Select
+                    name="class"
+                    aria-label="Class"
+                    className="w-auto min-w-44"
+                    defaultValue={selectedClassId || reportableClasses[0].id}
+                  >
+                    <option value="">Select a class</option>
+                    {reportableClasses.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </Select>
+                )}
+                {scope === "by-subject" && reportableSubjects.length > 0 && (
+                  <>
+                    <Select
+                      name="subject"
+                      aria-label="Subject"
+                      className="w-auto min-w-44"
+                      defaultValue={selectedSubjectId || ""}
+                      disabled={!selectedClassId && reportableClasses.length === 1 ? false : false}
+                    >
+                      <option value="">Select a subject</option>
+                      {reportableClasses
+                        .filter((c) => !selectedClassId || c.id === selectedClassId)
+                        .flatMap((c) =>
+                          allocations
+                            .filter((a) => a.class.id === c.id)
+                            .map((a) => a.subject)
+                        )
+                        .filter((s, i, arr) => arr.findIndex((x) => x.id === s.id) === i)
+                        .map((s) => (
+                          <option key={s.id} value={s.id}>{s.name}</option>
+                        ))}
+                    </Select>
+                    <label className="flex items-center gap-1.5 text-xs text-muted cursor-pointer ml-3">
+                      <input
+                        name="print"
+                        type="radio"
+                        value="all"
+                        defaultChecked={printAll}
+                        className="form-radio"
+                      />
+                      Print all my class-subject reports
+                    </label>
+                  </>
+                )}
                 <button type="submit" className={buttonStyles("secondary", "sm")}>
-                  View exam
+                  View
                 </button>
               </form>
-            ) : null}
+              <p className="mt-2 text-xs text-muted">
+                {SCOPE_OPTIONS.find((o) => o.value === scope)?.hint}
+              </p>
+            </div>
 
-            {rankedReport.length ? (
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {rankedReport.map(({ student, marks, validCount, total, mean, classRank, classSize }) => (
-                  <Card key={student.id} className="border-line p-4">
-                    <div className="mb-3 flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-ink">
-                          {student.firstName} {student.lastName}
-                        </p>
-                        <p className="text-xs text-muted">
-                          {student.admNo} · {student.class?.name ?? "Unassigned"}
-                        </p>
-                      </div>
-                      <Badge tone="neutral">{student.class?.name ?? "—"}</Badge>
-                    </div>
-                    <div className="space-y-2 text-xs">
-                      {marks.length ? (
-                        marks.map((mark) => (
-                          <div key={mark.id} className="flex items-center justify-between gap-3">
-                            <span className="min-w-0 truncate text-muted">
-                              {mark.subjectName}
-                            </span>
-                            <span className="flex shrink-0 items-center gap-1.5">
-                              <span className="tabular font-medium text-ink">
-                                {mark.absent
-                                  ? "Absent"
-                                  : mark.score != null
-                                    ? `${mark.score}/${targetExam.maxMarks}`
-                                    : "—"}
-                              </span>
-                              {mark.band ? (
-                                <span className="rounded bg-canvas px-1.5 py-0.5 text-[11px] font-semibold text-muted">
-                                  {mark.band.label}
-                                </span>
-                              ) : null}
-                            </span>
-                          </div>
-                        ))
-                      ) : (
-                        <p className="text-xs text-muted">No marks recorded.</p>
-                      )}
-                    </div>
-                    {mean != null ? (
-                      <div className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3">
-                        <div>
-                          <span className="text-xs text-muted">Mean score</span>
-                          <p className="tabular text-sm font-semibold text-ink">
-                            {mean.toFixed(1)}
-                            <span className="ml-1 text-xs font-normal text-muted">
-                              · total {total}
-                            </span>
+            {scope === "by-subject" ? (
+              <>
+                {subjectSelection || printAll ? (
+                  <div className="mb-4">
+                    {printAll ? (
+                      <p className="text-xs text-muted">
+                        {allSelections.length} class-subject report{allSelections.length === 1 ? "" : "s"} selected.
+                      </p>
+                    ) : subjectSelection ? (
+                      <Card className="p-0">
+                        <div className="border-b border-line p-4">
+                          <h2 className="text-sm font-semibold text-ink">
+                            {subjectSelection.class.name} · {subjectSelection.subject.name}
+                          </h2>
+                          <p className="mt-0.5 text-xs text-muted">
+                            {termLabel} · {targetExam.name} · {subjectSelection.stats.assessed} learner{subjectSelection.stats.assessed === 1 ? "" : "s"} assessed
                           </p>
                         </div>
-                        <div className="text-right">
-                          <span className="text-xs text-muted">Class rank</span>
-                          <p className="tabular text-sm font-semibold text-ink">
-                            {classRank != null ? `${classRank} of ${classSize}` : "—"}
-                          </p>
+                        <TableShell>
+                          <table className="table mb-0 text-left text-sm">
+                            <thead>
+                              <tr>
+                                <Th>Learner</Th>
+                                <Th className="text-right">Adm No</Th>
+                                <Th className="text-right">Score</Th>
+                                <Th>Grade</Th>
+                                <Th className="text-right">Rank</Th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {subjectSelection.students.map((row) => {
+                                const student = row.student;
+                                const score = row.score ?? null;
+                                const absent = row.absent ?? false;
+                                const band = row.band;
+                                return (
+                                  <tr key={student.id}>
+                                    <Td>
+                                      <span className="text-[13px] text-ink">
+                                        {student.firstName} {student.lastName}
+                                      </span>
+                                    </Td>
+                                    <Td className="text-right">
+                                      <span className="font-mono text-[11px] text-muted">
+                                        {student.admNo}
+                                      </span>
+                                    </Td>
+                                    <Td className="text-right">
+                                      <span className="tabular text-[13px]">
+                                        {absent ? "Absent" : score != null ? `${score} / ${targetExam.maxMarks}` : "—"}
+                                      </span>
+                                    </Td>
+                                    <Td>
+                                      {band ? (
+                                        <span className="rounded bg-canvas px-1.5 py-0.5 text-[11px] font-semibold text-muted">
+                                          {band.label}
+                                        </span>
+                                      ) : (
+                                        <span className="text-xs text-muted">—</span>
+                                      )}
+                                    </Td>
+                                    <Td className="text-right">
+                                      <span className="tabular text-[13px] text-muted">
+                                        {row.rank != null ? row.rank : "—"}
+                                      </span>
+                                    </Td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </TableShell>
+                        <div className="p-4 border-t border-line grid gap-4 sm:grid-cols-4">
+                          {[
+                            ["Learners", String(subjectSelection.students.length)],
+                            ["Assessed", String(subjectSelection.stats.assessed)],
+                            [
+                              "Average",
+                              subjectSelection.stats.average != null
+                                ? subjectSelection.stats.average.toFixed(1)
+                                : "—",
+                            ],
+                            [
+                              "Highest",
+                              subjectSelection.stats.high != null
+                                ? `${subjectSelection.stats.high} / ${targetExam.maxMarks}`
+                                : "—",
+                            ],
+                          ].map(([label, value]) => (
+                            <div key={label} className="bg-[var(--color-surface)] p-3 rounded-md">
+                              <p className="text-xs font-bold uppercase text-muted">{label}</p>
+                              <p className="tabular mt-1 text-sm font-semibold text-ink">{value}</p>
+                            </div>
+                          ))}
                         </div>
-                      </div>
+                      </Card>
                     ) : null}
-                  </Card>
-                ))}
-              </div>
+                  </div>
+                ) : (
+                  <div className="p-6">
+                    <EmptyState
+                      icon={FileText}
+                      title="Select a class and subject"
+                      description="Choose a class you teach and the subject you teach in it to view results."
+                    />
+                  </div>
+                )}
+              </>
             ) : (
-              <div className="p-6">
-                <EmptyState
-                  icon={Users}
-                  title="No active learners"
-                  description="Add learners to a class before generating report cards."
-                />
-              </div>
-            )}
-          </>
-        ) : mode === "subject-teacher" ? (
-          <>
-            <form method="get" className="mb-6 flex flex-wrap items-center gap-2">
-              <select
-                name="exam"
-                aria-label="Exam"
-                className="form-select border-line text-xs w-auto min-w-44"
-                defaultValue={targetExam.id}
-              >
-                {examOptions.map((exam) => (
-                  <option key={exam.id} value={exam.id}>{exam.name}</option>
-                ))}
-              </select>
-              <select
-                name="class"
-                aria-label="Class"
-                className="form-select border-line text-xs w-auto min-w-44"
-                defaultValue={subjectSelection?.class.id ?? ""}
-              >
-                <option value="">Select a class</option>
-                {allAllocations.map((a) => (
-                  <option key={a.class.id} value={a.class.id}>
-                    {a.class.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                name="subject"
-                aria-label="Subject"
-                className="form-select border-line text-xs w-auto min-w-44"
-                defaultValue={subjectSelection?.subject?.id ?? ""}
-                disabled={!subjectSelection?.class}
-              >
-                <option value="">Select a subject</option>
-                {allAllocations
-                  .filter((a) => a.class.id === (subjectSelection?.class.id ?? ""))
-                  .map((a) => (
-                    <option key={a.subject.id} value={a.subject.id}>
-                      {a.subject.name}
-                    </option>
-                  ))}
-              </select>
-              <label className="flex items-center gap-1.5 text-xs text-muted cursor-pointer">
-                <input
-                  name="scope"
-                  type="radio"
-                  value="all"
-                  defaultChecked={printAll}
-                  className="form-radio"
-                />
-                Print all my class-subject reports
-              </label>
-              <button type="submit" className={buttonStyles("secondary", "sm")}>
-                View
-              </button>
-            </form>
-
-            {subjectSelection ? (
-              <Card className="p-0">
-                <div className="border-b border-line p-4">
-                  <h2 className="text-sm font-semibold text-ink">
-                    {subjectSelection.class.name} · {subjectSelection.subject.name}
-                  </h2>
-                  <p className="mt-0.5 text-xs text-muted">
-                    {termLabel} · {targetExam.name} · {subjectSelection.stats.assessed} learner{subjectSelection.stats.assessed === 1 ? "" : "s"} assessed
-                  </p>
-                </div>
-                <TableShell>
-                  <table className="table mb-0 text-left text-sm">
-                    <thead>
-                      <tr>
-                        <Th>Learner</Th>
-                        <Th className="text-right">Adm No</Th>
-                        <Th className="text-right">Score</Th>
-                        <Th>Grade</Th>
-                        <Th className="text-right">Rank</Th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {subjectSelection.students.map((row) => {
-                        const student = row.student;
-                        const score = row.score ?? null;
-                        const absent = row.absent ?? false;
-                        const band = row.band;
-                        return (
-                          <tr key={student.id}>
-                            <Td>
-                              <span className="text-[13px] text-ink">
-                                {student.firstName} {student.lastName}
-                              </span>
-                            </Td>
-                            <Td className="text-right">
-                              <span className="font-mono text-[11px] text-muted">
-                                {student.admNo}
-                              </span>
-                            </Td>
-                            <Td className="text-right">
-                              <span className="tabular text-[13px]">
-                                {absent ? "Absent" : score != null ? `${score} / ${targetExam.maxMarks}` : "—"}
-                              </span>
-                            </Td>
-                            <Td>
-                              {band ? (
-                                <span className="rounded bg-canvas px-1.5 py-0.5 text-[11px] font-semibold text-muted">
-                                  {band.label}
+              <>
+                {studentRows.length ? (
+                  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {studentRows.map(({ student, marks, validCount, total, mean, classRank, classSize }) => (
+                      <Card key={student.id} className="border-line p-4">
+                        <div className="mb-3 flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-ink">
+                              {student.firstName} {student.lastName}
+                            </p>
+                            <p className="text-xs text-muted">
+                              {student.admNo} · {student.class?.name ?? "Unassigned"}
+                            </p>
+                          </div>
+                          <Badge tone="neutral">{student.class?.name ?? "—"}</Badge>
+                        </div>
+                        <div className="space-y-2 text-xs">
+                          {marks.length ? (
+                            marks.map((mark) => (
+                              <div key={mark.id} className="flex items-center justify-between gap-3">
+                                <span className="min-w-0 truncate text-muted">
+                                  {mark.subjectName}
                                 </span>
-                              ) : (
-                                <span className="text-xs text-muted">—</span>
-                              )}
-                            </Td>
-                            <Td className="text-right">
-                              <span className="tabular text-[13px] text-muted">
-                                {row.rank != null ? row.rank : "—"}
-                              </span>
-                            </Td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </TableShell>
-                <div className="p-4 border-t border-line grid gap-4 sm:grid-cols-4">
-                  {[
-                    ["Learners", String(subjectSelection.students.length)],
-                    ["Assessed", String(subjectSelection.stats.assessed)],
-                    [
-                      "Average",
-                      subjectSelection.stats.average != null
-                        ? subjectSelection.stats.average.toFixed(1)
-                        : "—",
-                    ],
-                    [
-                      "Highest",
-                      subjectSelection.stats.high != null
-                        ? `${subjectSelection.stats.high} / ${targetExam.maxMarks}`
-                        : "—",
-                    ],
-                  ].map(([label, value]) => (
-                    <div key={label} className="bg-[var(--color-surface)] p-3 rounded-md">
-                      <p className="text-xs font-bold uppercase text-muted">{label}</p>
-                      <p className="tabular mt-1 text-sm font-semibold text-ink">{value}</p>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-            ) : (
-              <div className="p-6">
-                <EmptyState
-                  icon={FileText}
-                  title="Select a class and subject"
-                  description="Choose a class you teach and the subject you teach in it to view results."
-                />
-              </div>
+                                <span className="flex shrink-0 items-center gap-1.5">
+                                  <span className="tabular font-medium text-ink">
+                                    {mark.absent
+                                      ? "Absent"
+                                      : mark.score != null
+                                        ? `${mark.score}/${targetExam.maxMarks}`
+                                        : "—"}
+                                  </span>
+                                  {mark.band ? (
+                                    <span className="rounded bg-canvas px-1.5 py-0.5 text-[11px] font-semibold text-muted">
+                                      {mark.band.label}
+                                    </span>
+                                  ) : null}
+                                </span>
+                              </div>
+                            ))
+                          ) : (
+                            <p className="text-xs text-muted">No marks recorded.</p>
+                          )}
+                        </div>
+                        {mean != null ? (
+                          <div className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3">
+                            <div>
+                              <span className="text-xs text-muted">Mean score</span>
+                              <p className="tabular text-sm font-semibold text-ink">
+                                {mean.toFixed(1)}
+                                <span className="ml-1 text-xs font-normal text-muted">
+                                  · total {total}
+                                </span>
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <span className="text-xs text-muted">Class rank</span>
+                              <p className="tabular text-sm font-semibold text-ink">
+                                {classRank != null ? `${classRank} of ${classSize}` : "—"}
+                              </p>
+                            </div>
+                          </div>
+                        ) : null}
+                      </Card>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="p-6">
+                    <EmptyState
+                      icon={Users}
+                      title="No active learners"
+                      description="Add learners to a class before generating report cards."
+                    />
+                  </div>
+                )}
+              </>
             )}
           </>
-        ) : null}
+        )}
       </div>
 
       {targetExam &&
-      ((mode === "class-teacher" || mode === "school") && rankedReport.length > 0 ||
-        (mode === "subject-teacher" && (printAll ? allSelections.length > 0 : subjectSelection))) ? (
+      ((scope === "all-students" || scope === "by-class") && studentRows.length > 0 ||
+        (scope === "by-subject" && (printAll ? allSelections.length > 0 : subjectSelection))) ? (
         <div className="print-only">
           <div className="sheet-wrap">
-            {mode === "subject-teacher" && printAll ? (
+            {scope === "by-subject" && printAll ? (
               allSelections.map((selection, index) => (
                 <ReportSheet
                   key={selection.class.id + "-" + selection.subject.id}
@@ -609,7 +614,7 @@ const canPrint =
                   />
                 </ReportSheet>
               ))
-            ) : mode === "subject-teacher" ? (
+            ) : scope === "by-subject" ? (
               subjectSelection ? (
                 <ReportSheet key="subject-report">
                   <ClassSubjectSheet
@@ -625,11 +630,11 @@ const canPrint =
                 </ReportSheet>
               ) : null
             ) : (
-              rankedReport.map((row, index) => {
+              studentRows.map((row, index) => {
                 const { student, marks, validCount, total, mean, classRank, classSize } = row;
                 const overallBand = gradeForScore(mean, bands);
                 return (
-                  <ReportSheet key={student.id} pageBreak={index < rankedReport.length - 1}>
+                  <ReportSheet key={student.id} pageBreak={index < studentRows.length - 1}>
                     <LearnerSheet
                       school={school}
                       termLabel={termLabel}
@@ -847,8 +852,10 @@ function ClassSubjectSheet({
               const band =
                 !absent && score != null ? gradeForScore(score, bands) : null;
               return (
-                <tr key={student.id}>
-                  <td>{student.student.firstName} {student.student.lastName}</td>
+                <tr key={student.student.id}>
+                  <td>
+                    {student.student.firstName} {student.student.lastName}
+                  </td>
                   <td className="num">
                     <span className="font-mono text-xs text-muted">
                       {student.student.admNo}

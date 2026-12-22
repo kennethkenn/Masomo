@@ -118,12 +118,12 @@ export default async function FinancePage({
         },
       }),
       db.student.count({ where: { schoolId: school.id, status: "ACTIVE" } }),
-      isPrincipal
-        ? Promise.resolve([])
-        : getOutstandingAccounts(
+      canManage
+        ? getOutstandingAccounts(
             school.id,
             selectedTermId === "all" ? null : selectedTermId,
-          ),
+          )
+        : Promise.resolve([]),
     ]);
 
   const classSummaryMap = new Map<
@@ -261,379 +261,297 @@ export default async function FinancePage({
 
       <div className="space-y-5">
         {isPrincipal ? (
-          <>
-            <Card className="overflow-hidden">
-              <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-                <div>
-                  <h2 className="text-sm font-semibold text-ink">Collections by class</h2>
-                  <p className="mt-0.5 text-xs text-muted">
-                    Fee performance overview for {termLabel.toLowerCase()}.
-                  </p>
-                </div>
-                <Link
-                  href="/reports/fee-statement"
-                  className="text-xs font-medium text-muted hover:text-ink"
-                >
-                  Fee statements
-                </Link>
+          <Card className="overflow-hidden">
+            <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+              <div>
+                <h2 className="text-sm font-semibold text-ink">Collections by class</h2>
+                <p className="mt-0.5 text-xs text-muted">
+                  Fee performance overview for {termLabel.toLowerCase()}.
+                </p>
               </div>
-              {classSummary.length ? (
-                <TableShell>
-                  <table className="table mb-0">
-                    <thead>
-                      <tr>
-                        <Th>Class</Th>
-                        <Th className="text-right">Learners</Th>
-                        <Th className="text-right">Billed</Th>
-                        <Th className="text-right">Received</Th>
-                        <Th className="text-right">Outstanding</Th>
-                        <Th className="text-right">Rate</Th>
+              <Link
+                href="/reports/fee-statement"
+                className="text-xs font-medium text-muted hover:text-ink"
+              >
+                Fee statements
+              </Link>
+            </div>
+            {classSummary.length ? (
+              <TableShell>
+                <table className="table mb-0">
+                  <thead>
+                    <tr>
+                      <Th>Class</Th>
+                      <Th className="text-right">Learners</Th>
+                      <Th className="text-right">Billed</Th>
+                      <Th className="text-right">Received</Th>
+                      <Th className="text-right">Outstanding</Th>
+                      <Th className="text-right">Rate</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {classSummary.map((row) => (
+                      <tr key={row.className}>
+                        <Td>
+                          <span className="text-[13px] font-medium text-ink">
+                            {row.className}
+                          </span>
+                        </Td>
+                        <Td className="text-right">
+                          <span className="tabular text-[13px] text-muted">
+                            {row.learners}
+                          </span>
+                        </Td>
+                        <Td className="text-right">
+                          <span className="tabular text-[13px] text-ink">
+                            {formatKES(row.charged)}
+                          </span>
+                        </Td>
+                        <Td className="text-right">
+                          <span className="tabular text-[13px] text-muted">
+                            {formatKES(row.paid)}
+                          </span>
+                        </Td>
+                        <Td className="text-right">
+                          <Badge tone={row.outstanding > 0 ? "warning" : "success"}>
+                            {row.outstanding > 0 ? formatKES(row.outstanding) : "Cleared"}
+                          </Badge>
+                        </Td>
+                        <Td className="text-right">
+                          <span className="tabular text-[13px] font-semibold text-ink">
+                            {row.charged > 0
+                              ? `${Math.round((row.paid / row.charged) * 100)}%`
+                              : "—"}
+                          </span>
+                        </Td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {classSummary.map((row) => (
-                        <tr key={row.className}>
-                          <Td>
-                            <span className="text-[13px] font-medium text-ink">{row.className}</span>
-                          </Td>
-                          <Td className="text-right">
-                            <span className="tabular text-[13px] text-muted">{row.learners}</span>
-                          </Td>
-                          <Td className="text-right">
-                            <span className="tabular text-[13px] text-ink">
-                              {formatKES(row.charged)}
-                            </span>
-                          </Td>
-                          <Td className="text-right">
-                            <span className="tabular text-[13px] text-muted">
-                              {formatKES(row.paid)}
-                            </span>
-                          </Td>
-                          <Td className="text-right">
-                            <Badge tone={row.outstanding > 0 ? "warning" : "success"}>
-                              {row.outstanding > 0 ? formatKES(row.outstanding) : "Cleared"}
-                            </Badge>
-                          </Td>
-                          <Td className="text-right">
-                            <span className="tabular text-[13px] font-semibold text-ink">
-                              {row.charged > 0
-                                ? `${Math.round((row.paid / row.charged) * 100)}%`
-                                : "—"}
-                            </span>
-                          </Td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </TableShell>
-              ) : (
-                <div className="p-5">
-                  <EmptyState
-                    icon={Wallet}
-                    title="No fee charges yet"
-                    description="Configure a fee structure by class and term, or bill an individual learner."
-                    action={
-                      canManage ? (
-                        <Link href="/finance/structure" className={buttonStyles("primary", "sm")}>
-                          Set up fee structures
+                    ))}
+                  </tbody>
+                </table>
+              </TableShell>
+            ) : (
+              <div className="p-5">
+                <EmptyState
+                  icon={Wallet}
+                  title="No fee charges yet"
+                  description="Configure a fee structure by class and term, or bill an individual learner."
+                  action={
+                    canManage ? (
+                      <Link
+                        href="/finance/structure"
+                        className={buttonStyles("primary", "sm")}
+                      >
+                        Set up fee structures
+                      </Link>
+                    ) : null
+                  }
+                />
+              </div>
+            )}
+          </Card>
+        ) : null}
+
+        <Card className="overflow-hidden">
+          <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+            <div>
+              <h2 className="text-sm font-semibold text-ink">Outstanding accounts</h2>
+              <p className="mt-0.5 text-xs text-muted">
+                Follow up on unpaid balances for {termLabel.toLowerCase()}.
+              </p>
+            </div>
+            <span className="shrink-0 text-xs text-muted">
+              {outstandingAccounts.length} account
+              {outstandingAccounts.length === 1 ? "" : "s"}
+            </span>
+          </div>
+          {outstandingAccounts.length ? (
+            <TableShell>
+              <table className="table mb-0">
+                <thead>
+                  <tr>
+                    <Th>Learner</Th>
+                    <Th>Class</Th>
+                    <Th>Term</Th>
+                    <Th className="text-right">Charged</Th>
+                    <Th className="text-right">Paid</Th>
+                    <Th className="text-right">Balance</Th>
+                    <Th className="text-right">Actions</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {outstandingAccounts.map((account) => (
+                    <tr key={account.chargeId}>
+                      <Td>
+                        <Link
+                          href={`/students/${account.studentId}`}
+                          className="block hover:text-brand"
+                        >
+                          <span className="block text-[13px] font-medium text-ink">
+                            {account.studentName}
+                          </span>
+                          <span className="block font-mono text-xs text-muted">
+                            {account.admNo}
+                          </span>
                         </Link>
-                      ) : null
-                    }
-                  />
-                </div>
-              )}
-            </Card>
+                      </Td>
+                      <Td>
+                        <span className="text-xs text-muted">{account.className}</span>
+                      </Td>
+                      <Td>
+                        <span className="text-xs text-muted">{account.termName}</span>
+                      </Td>
+                      <Td className="text-right">
+                        <span className="tabular text-[13px] text-ink">
+                          {formatKES(account.charged)}
+                        </span>
+                      </Td>
+                      <Td className="text-right">
+                        <span className="tabular text-[13px] text-muted">
+                          {formatKES(account.paid)}
+                        </span>
+                        {account.refunded > 0 ? (
+                          <span className="block text-[11px] text-amber-700 dark:text-amber-400">
+                            {formatKES(account.refunded)} refunded
+                          </span>
+                        ) : null}
+                      </Td>
+                      <Td className="text-right">
+                        <Badge tone="warning">{formatKES(account.balance)}</Badge>
+                      </Td>
+                      <Td className="text-right">
+                        <div className="flex items-center justify-end gap-3">
+                          {canManage && account.paid === 0 && account.refunded === 0 ? (
+                            <RemoveChargeForm
+                              chargeId={account.chargeId}
+                              amount={account.charged}
+                              termLabel={account.termName}
+                            />
+                          ) : null}
+                          <Link
+                            href={`/students/${account.studentId}`}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-ink"
+                          >
+                            Statement <ArrowRight className="size-3" />
+                          </Link>
+                        </div>
+                      </Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableShell>
+          ) : (
+            <div className="p-5">
+              <EmptyState
+                icon={Wallet}
+                title="No outstanding accounts"
+                description="Every billed learner is settled for this selection."
+              />
+            </div>
+          )}
+        </Card>
 
-            <Card className="overflow-hidden">
-              <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-                <h2 className="text-sm font-semibold text-ink">Recent payments</h2>
-                <span className="text-xs text-muted">Latest receipts</span>
-              </div>
-              {recentPayments.length ? (
-                <TableShell>
-                  <table className="table mb-0">
-                    <thead>
-                      <tr>
-                        <Th>Receipt</Th>
-                        <Th>Learner</Th>
-                        <Th>Term</Th>
-                        <Th>Method</Th>
-                        <Th className="text-right">Amount</Th>
-                        <Th>Date</Th>
-                        <Th className="text-right">Reimburse</Th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {recentPayments.map((payment) => {
-                        const refunded = payment.ledgerEntries.reduce(
-                          (sum, entry) => sum + entry.amount,
-                          0,
-                        );
-                        const refundable = Math.max(0, payment.amount - refunded);
-                        return (
-                          <tr key={payment.id}>
-                            <Td>
-                              <span className="font-mono text-xs text-ink">{payment.receiptNo}</span>
-                            </Td>
-                            <Td>
-                              <span className="text-[13px] text-ink">
-                                {payment.student.firstName} {payment.student.lastName}
-                              </span>
-                              <span className="block font-mono text-xs text-muted">
-                                {payment.student.admNo}
-                              </span>
-                            </Td>
-                            <Td>
-                              <span className="text-xs text-muted">
-                                {payment.term.label} {payment.term.year}
-                              </span>
-                            </Td>
-                            <Td>
-                              <Badge tone="neutral">{payment.method}</Badge>
-                            </Td>
-                            <Td className="text-right">
-                              <span className="tabular text-[13px] font-semibold text-ink">
-                                {formatKES(payment.amount)}
-                              </span>
-                              {refunded > 0 ? (
-                                <span className="block text-[11px] text-amber-700 dark:text-amber-400">
-                                  {formatKES(refunded)} refunded
-                                </span>
-                              ) : null}
-                            </Td>
-                            <Td>
-                              <span className="text-xs text-muted">{formatDate(payment.paidAt)}</span>
-                            </Td>
-                            <Td className="text-right">
-                              {canManage ? (
-                                <RefundForm
-                                  paymentId={payment.id}
-                                  receiptNo={payment.receiptNo}
-                                  refundable={refundable}
-                                  returnTerm={returnTerm}
-                                />
-                              ) : (
-                                <span className="text-xs text-muted">—</span>
-                              )}
-                            </Td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </TableShell>
-              ) : (
-                <p className="px-5 py-6 text-xs text-muted">
-                  No payments recorded for this selection.
-                </p>
-              )}
-            </Card>
-          </>
-        ) : (
-          <>
-            <Card className="overflow-hidden">
-              <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
-                <div>
-                  <h2 className="text-sm font-semibold text-ink">Outstanding accounts</h2>
-                  <p className="mt-0.5 text-xs text-muted">
-                    Follow up on unpaid balances for {termLabel.toLowerCase()}.
-                  </p>
-                </div>
-                <span className="shrink-0 text-xs text-muted">
-                  {outstandingAccounts.length} account
-                  {outstandingAccounts.length === 1 ? "" : "s"}
-                </span>
-              </div>
-              {outstandingAccounts.length ? (
-                <TableShell>
-                  <table className="table mb-0">
-                    <thead>
-                      <tr>
-                        <Th>Learner</Th>
-                        <Th>Class</Th>
-                        <Th>Term</Th>
-                        <Th className="text-right">Charged</Th>
-                        <Th className="text-right">Paid</Th>
-                        <Th className="text-right">Balance</Th>
-                        <Th className="text-right">Actions</Th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {outstandingAccounts.map((account) => (
-                        <tr key={account.chargeId}>
-                          <Td>
-                            <Link
-                              href={`/students/${account.studentId}`}
-                              className="block hover:text-brand"
-                            >
-                              <span className="block text-[13px] font-medium text-ink">
-                                {account.studentName}
-                              </span>
-                              <span className="block font-mono text-xs text-muted">
-                                {account.admNo}
-                              </span>
-                            </Link>
-                          </Td>
-                          <Td>
-                            <span className="text-xs text-muted">{account.className}</span>
-                          </Td>
-                          <Td>
-                            <span className="text-xs text-muted">{account.termName}</span>
-                          </Td>
-                          <Td className="text-right">
-                            <span className="tabular text-[13px] text-ink">
-                              {formatKES(account.charged)}
+        <Card className="overflow-hidden">
+          <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+            <h2 className="text-sm font-semibold text-ink">Recent collections</h2>
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted">
+              <Receipt className="size-3.5" /> Latest receipts
+            </span>
+          </div>
+          {recentPayments.length ? (
+            <TableShell>
+              <table className="table mb-0">
+                <thead>
+                  <tr>
+                    <Th>Receipt</Th>
+                    <Th>Learner</Th>
+                    <Th>Term</Th>
+                    <Th>Method</Th>
+                    <Th className="text-right">Amount</Th>
+                    <Th>Date</Th>
+                    <Th>Recorded by</Th>
+                    <Th className="text-right">Reimburse</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recentPayments.map((payment) => {
+                    const refunded = payment.ledgerEntries.reduce(
+                      (sum, entry) => sum + entry.amount,
+                      0,
+                    );
+                    const refundable = Math.max(0, payment.amount - refunded);
+                    return (
+                      <tr key={payment.id}>
+                        <Td>
+                          <span className="font-mono text-xs text-ink">
+                            {payment.receiptNo}
+                          </span>
+                          {payment.reference ? (
+                            <span className="block font-mono text-[11px] text-muted">
+                              Ref {payment.reference}
                             </span>
-                          </Td>
-                          <Td className="text-right">
-                            <span className="tabular text-[13px] text-muted">
-                              {formatKES(account.paid)}
+                          ) : null}
+                        </Td>
+                        <Td>
+                          <span className="text-[13px] text-ink">
+                            {payment.student.firstName} {payment.student.lastName}
+                          </span>
+                          <span className="block font-mono text-xs text-muted">
+                            {payment.student.admNo}
+                          </span>
+                        </Td>
+                        <Td>
+                          <span className="text-xs text-muted">
+                            {payment.term.label} {payment.term.year}
+                          </span>
+                        </Td>
+                        <Td>
+                          <Badge tone="neutral">{payment.method}</Badge>
+                        </Td>
+                        <Td className="text-right">
+                          <span className="tabular text-[13px] font-semibold text-ink">
+                            {formatKES(payment.amount)}
+                          </span>
+                          {refunded > 0 ? (
+                            <span className="block text-[11px] text-amber-700 dark:text-amber-400">
+                              {formatKES(refunded)} refunded
                             </span>
-                            {account.refunded > 0 ? (
-                              <span className="block text-[11px] text-amber-700 dark:text-amber-400">
-                                {formatKES(account.refunded)} refunded
-                              </span>
-                            ) : null}
-                          </Td>
-                          <Td className="text-right">
-                            <Badge tone="warning">{formatKES(account.balance)}</Badge>
-                          </Td>
-                          <Td className="text-right">
-                            <div className="flex items-center justify-end gap-3">
-                              {canManage && account.paid === 0 && account.refunded === 0 ? (
-                                <RemoveChargeForm
-                                  chargeId={account.chargeId}
-                                  amount={account.charged}
-                                  termLabel={account.termName}
-                                />
-                              ) : null}
-                              <Link
-                                href={`/students/${account.studentId}`}
-                                className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-ink"
-                              >
-                                Statement <ArrowRight className="size-3" />
-                              </Link>
-                            </div>
-                          </Td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </TableShell>
-              ) : (
-                <div className="p-5">
-                  <EmptyState
-                    icon={Wallet}
-                    title="No outstanding accounts"
-                    description="Every billed learner is settled for this selection."
-                  />
-                </div>
-              )}
-            </Card>
-
-            <Card className="overflow-hidden">
-              <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-                <h2 className="text-sm font-semibold text-ink">Recent receipts</h2>
-                <span className="inline-flex items-center gap-1.5 text-xs text-muted">
-                  <Receipt className="size-3.5" /> Latest collections
-                </span>
-              </div>
-              {recentPayments.length ? (
-                <TableShell>
-                  <table className="table mb-0">
-                    <thead>
-                      <tr>
-                        <Th>Receipt</Th>
-                        <Th>Learner</Th>
-                        <Th>Term</Th>
-                        <Th>Method</Th>
-                        <Th className="text-right">Amount</Th>
-                        <Th>Date</Th>
-                        <Th>Recorded by</Th>
-                        <Th className="text-right">Reimburse</Th>
+                          ) : null}
+                        </Td>
+                        <Td>
+                          <span className="text-xs text-muted">
+                            {formatDate(payment.paidAt)}
+                          </span>
+                        </Td>
+                        <Td>
+                          <span className="text-xs text-muted">
+                            {payment.recordedBy?.name ?? "—"}
+                          </span>
+                        </Td>
+                        <Td className="text-right">
+                          {canManage ? (
+                            <RefundForm
+                              paymentId={payment.id}
+                              receiptNo={payment.receiptNo}
+                              refundable={refundable}
+                              returnTerm={returnTerm}
+                            />
+                          ) : (
+                            <span className="text-xs text-muted">—</span>
+                          )}
+                        </Td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {recentPayments.map((payment) => {
-                        const refunded = payment.ledgerEntries.reduce(
-                          (sum, entry) => sum + entry.amount,
-                          0,
-                        );
-                        const refundable = Math.max(0, payment.amount - refunded);
-                        return (
-                          <tr key={payment.id}>
-                            <Td>
-                              <span className="font-mono text-xs text-ink">
-                                {payment.receiptNo}
-                              </span>
-                              {payment.reference ? (
-                                <span className="block font-mono text-[11px] text-muted">
-                                  Ref {payment.reference}
-                                </span>
-                              ) : null}
-                            </Td>
-                            <Td>
-                              <span className="text-[13px] text-ink">
-                                {payment.student.firstName} {payment.student.lastName}
-                              </span>
-                              <span className="block font-mono text-xs text-muted">
-                                {payment.student.admNo}
-                              </span>
-                            </Td>
-                            <Td>
-                              <span className="text-xs text-muted">
-                                {payment.term.label} {payment.term.year}
-                              </span>
-                            </Td>
-                            <Td>
-                              <Badge tone="neutral">{payment.method}</Badge>
-                            </Td>
-                            <Td className="text-right">
-                              <span className="tabular text-[13px] font-semibold text-ink">
-                                {formatKES(payment.amount)}
-                              </span>
-                              {refunded > 0 ? (
-                                <span className="block text-[11px] text-amber-700 dark:text-amber-400">
-                                  {formatKES(refunded)} refunded
-                                </span>
-                              ) : null}
-                            </Td>
-                            <Td>
-                              <span className="text-xs text-muted">
-                                {formatDate(payment.paidAt)}
-                              </span>
-                            </Td>
-                            <Td>
-                              <span className="text-xs text-muted">
-                                {payment.recordedBy?.name ?? "—"}
-                              </span>
-                            </Td>
-                            <Td className="text-right">
-                              {canManage ? (
-                                <RefundForm
-                                  paymentId={payment.id}
-                                  receiptNo={payment.receiptNo}
-                                  refundable={refundable}
-                                  returnTerm={returnTerm}
-                                />
-                              ) : (
-                                <span className="text-xs text-muted">—</span>
-                              )}
-                            </Td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </TableShell>
-              ) : (
-                <p className="px-5 py-6 text-xs text-muted">
-                  No payments recorded for this selection.
-                </p>
-              )}
-            </Card>
-          </>
-        )}
+                    );
+                  })}
+                </tbody>
+              </table>
+            </TableShell>
+          ) : (
+            <p className="px-5 py-6 text-xs text-muted">
+              No payments recorded for this selection.
+            </p>
+          )}
+        </Card>
 
         <Card className="overflow-hidden">
           <div className="flex items-center justify-between border-b border-line px-5 py-3.5">

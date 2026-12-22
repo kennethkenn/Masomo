@@ -362,7 +362,7 @@ export default async function DashboardPage() {
       <MetricStrip items={metrics} className="mb-6" />
 
       <div className={hasSecondaryColumn ? "grid gap-6 xl:grid-cols-[1.6fr_1fr]" : "space-y-6"}>
-        <div className="space-y-6">
+        <div className="min-h-0 space-y-6">
           {isTeacher ? (
             <Card className="overflow-hidden">
               <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
@@ -501,7 +501,7 @@ export default async function DashboardPage() {
         </div>
 
         {hasSecondaryColumn ? (
-          <div className="space-y-6">
+          <div className="min-h-0 space-y-6">
             {showOutstandingCard ? (
               <Card className="overflow-hidden">
                 <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
