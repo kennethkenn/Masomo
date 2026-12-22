@@ -28,6 +28,12 @@ export async function getFinanceSummary(
     select: { type: true, amount: true, studentId: true },
   });
   const totals = summarizeLedger(entries);
+  const netByStudent = new Map<string, number>();
+  for (const entry of entries) {
+    const delta = entry.type === "CHARGE" ? entry.amount : entry.type === "REVERSAL" ? -entry.amount : 0;
+    if (delta === 0) continue;
+    netByStudent.set(entry.studentId, (netByStudent.get(entry.studentId) ?? 0) + delta);
+  }
 
   return {
     totalCharged: totals.charged,
@@ -35,9 +41,7 @@ export async function getFinanceSummary(
     grossPaid: totals.grossPaid,
     totalRefunded: totals.refunded,
     outstanding: totals.outstanding,
-    billedLearners: new Set(
-      entries.filter((entry) => entry.type === "CHARGE").map((entry) => entry.studentId),
-    ).size,
+    billedLearners: [...netByStudent.values()].filter((net) => net > 0).length,
   };
 }
 

@@ -303,7 +303,9 @@ export default async function FeeStatementPage({
                                 ? "Fee charge"
                                 : entry.type === "PAYMENT"
                                   ? "Fee payment"
-                                  : "Refund")}
+                                  : entry.type === "REVERSAL"
+                                    ? "Charge reversal"
+                                    : "Refund")}
                           </p>
                           <p className="text-xs text-muted">
                             {entry.term.label} {entry.term.year}
@@ -315,7 +317,11 @@ export default async function FeeStatementPage({
                           </span>
                         </Td>
                         <Td className="text-right tabular">
-                          {entry.type === "CHARGE" ? formatKES(entry.amount) : "—"}
+                          {entry.type === "CHARGE"
+                          ? formatKES(entry.amount)
+                          : entry.type === "REVERSAL"
+                            ? `-${formatKES(entry.amount)}`
+                            : "—"}
                         </Td>
                         <Td className="text-right tabular">
                           {entry.type === "PAYMENT" ? formatKES(entry.amount) : "—"}
@@ -469,14 +475,20 @@ export default async function FeeStatementPage({
                               ? "Fee charge"
                               : entry.type === "PAYMENT"
                                 ? "Fee payment"
-                                : "Refund")}
+                                : entry.type === "REVERSAL"
+                                  ? "Charge reversal"
+                                  : "Refund")}
                           <span className="doc-sub">
                             {entry.term.label} {entry.term.year}
                           </span>
                         </td>
                         <td>{entry.receiptNo || entry.reference || "—"}</td>
                         <td className="num">
-                          {entry.type === "CHARGE" ? formatKES(entry.amount) : "—"}
+                          {entry.type === "CHARGE"
+                          ? formatKES(entry.amount)
+                          : entry.type === "REVERSAL"
+                            ? `-${formatKES(entry.amount)}`
+                            : "—"}
                         </td>
                         <td className="num">
                           {entry.type === "PAYMENT" ? formatKES(entry.amount) : "—"}

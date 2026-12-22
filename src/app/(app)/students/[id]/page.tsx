@@ -306,19 +306,32 @@ export default async function StudentProfilePage({
                 {recentLedger.map((entry) => (
                   <li key={entry.id} className="flex items-center justify-between gap-3 py-2.5">
                     <span className="inline-flex min-w-0 items-center gap-2 text-muted">
-                      {entry.type === "REFUND" ? (
+                      {entry.type === "REFUND" || entry.type === "REVERSAL" ? (
                         <RotateCcw className="size-3.5 shrink-0" />
                       ) : (
                         <Receipt className="size-3.5 shrink-0" />
                       )}
                       <span className="min-w-0">
                         <span className="block truncate text-xs font-medium text-ink">
-                          {entry.description || (entry.type === "CHARGE" ? "Fee charge" : entry.type === "PAYMENT" ? "Fee payment" : "Refund")}
+                          {entry.description ||
+                            (entry.type === "CHARGE"
+                              ? "Fee charge"
+                              : entry.type === "PAYMENT"
+                                ? "Fee payment"
+                                : entry.type === "REVERSAL"
+                                  ? "Charge reversal"
+                                  : "Refund")}
                         </span>
                         <span className="block text-xs text-muted">
                           {entry.term.label} {entry.term.year} · {formatDate(entry.createdAt)}
                           {entry.receiptNo ? ` · ${entry.receiptNo}` : ""}
-                          {entry.type === "CHARGE" ? " · Charge" : entry.type === "REFUND" ? " · Refund" : " · Payment"}
+                          {entry.type === "CHARGE"
+                            ? " · Charge"
+                            : entry.type === "REFUND"
+                              ? " · Refund"
+                              : entry.type === "REVERSAL"
+                                ? " · Reversal"
+                                : " · Payment"}
                         </span>
                       </span>
                     </span>
@@ -326,7 +339,7 @@ export default async function StudentProfilePage({
                       className={`tabular shrink-0 font-semibold ${
                         entry.type === "PAYMENT"
                           ? "text-success"
-                          : entry.type === "REFUND"
+                          : entry.type === "REFUND" || entry.type === "REVERSAL"
                             ? "text-amber-700 dark:text-amber-400"
                             : "text-ink"
                       }`}

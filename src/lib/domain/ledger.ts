@@ -1,4 +1,4 @@
-export type LedgerType = "CHARGE" | "PAYMENT" | "REFUND";
+export type LedgerType = "CHARGE" | "PAYMENT" | "REFUND" | "REVERSAL";
 
 export interface LedgerAmount {
   type: LedgerType;
@@ -7,7 +7,7 @@ export interface LedgerAmount {
 }
 
 export interface LedgerTotals {
-  /** Total amount billed (sum of CHARGE entries). */
+  /** Total amount billed after charge reversals. */
   charged: number;
   /** Gross receipts received (sum of PAYMENT entries). */
   grossPaid: number;
@@ -22,8 +22,9 @@ export interface LedgerTotals {
 }
 
 /**
- * Summarises an append-only ledger. Refunds are compensating entries and always
- * reduce net collections instead of editing or removing the original receipt.
+ * Summarises an append-only ledger. Refunds and charge reversals are compensating
+ * entries: refunds reduce net collections, reversals reduce billed amounts.
+ * Original charges and receipts are never edited or removed.
  */
 export function summarizeLedger(entries: LedgerAmount[]): LedgerTotals {
   let charged = 0;
@@ -32,6 +33,7 @@ export function summarizeLedger(entries: LedgerAmount[]): LedgerTotals {
 
   for (const entry of entries) {
     if (entry.type === "CHARGE") charged += entry.amount;
+    else if (entry.type === "REVERSAL") charged -= entry.amount;
     else if (entry.type === "PAYMENT") grossPaid += entry.amount;
     else if (entry.type === "REFUND") refunded += entry.amount;
   }
@@ -50,7 +52,7 @@ export function summarizeLedger(entries: LedgerAmount[]): LedgerTotals {
 }
 
 export function ledgerSign(type: LedgerType) {
-  return type === "CHARGE" || type === "REFUND" ? "+" : "-";
+  return type === "CHARGE" || type === "REFUND" || type === "REVERSAL" ? "+" : "-";
 }
 
 export function refundableAmount(paid: number, refunded: number) {

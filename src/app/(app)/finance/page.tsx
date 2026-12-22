@@ -22,6 +22,7 @@ import {
   buttonStyles,
 } from "@/components/ui";
 import { RefundForm } from "./refund-form";
+import { RemoveChargeForm } from "./remove-charge-form";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -33,12 +34,14 @@ const LEDGER_TONES: Record<string, "success" | "warning" | "info"> = {
   CHARGE: "info",
   PAYMENT: "success",
   REFUND: "warning",
+  REVERSAL: "warning",
 };
 
 const LEDGER_LABELS: Record<string, string> = {
   CHARGE: "Charge",
   PAYMENT: "Payment",
   REFUND: "Refund",
+  REVERSAL: "Reversal",
 };
 
 export default async function FinancePage({
@@ -60,7 +63,9 @@ export default async function FinancePage({
       ? "Reimbursement posted as a compensating ledger entry."
       : one(params.billed)
         ? "Individual charge added to the learner's ledger."
-        : null;
+        : one(params.removed)
+          ? "Charge removed. A compensating reversal was posted and the charge was deleted."
+          : null;
 
   const terms = await db.term.findMany({
     where: { schoolId: school.id },
@@ -132,6 +137,7 @@ export default async function FinancePage({
       { className, learners: new Set<string>(), charged: 0, grossPaid: 0, refunded: 0 };
     bucket.learners.add(entry.studentId);
     if (entry.type === "CHARGE") bucket.charged += entry.amount;
+    else if (entry.type === "REVERSAL") bucket.charged -= entry.amount;
     else if (entry.type === "PAYMENT") bucket.grossPaid += entry.amount;
     else if (entry.type === "REFUND") bucket.refunded += entry.amount;
     classSummaryMap.set(className, bucket);
@@ -449,7 +455,7 @@ export default async function FinancePage({
                         <Th className="text-right">Charged</Th>
                         <Th className="text-right">Paid</Th>
                         <Th className="text-right">Balance</Th>
-                        <Th />
+                        <Th className="text-right">Actions</Th>
                       </tr>
                     </thead>
                     <tbody>
@@ -493,12 +499,21 @@ export default async function FinancePage({
                             <Badge tone="warning">{formatKES(account.balance)}</Badge>
                           </Td>
                           <Td className="text-right">
-                            <Link
-                              href={`/students/${account.studentId}`}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-ink"
-                            >
-                              Statement <ArrowRight className="size-3" />
-                            </Link>
+                            <div className="flex items-center justify-end gap-3">
+                              {canManage && account.paid === 0 && account.refunded === 0 ? (
+                                <RemoveChargeForm
+                                  chargeId={account.chargeId}
+                                  amount={account.charged}
+                                  termLabel={account.termName}
+                                />
+                              ) : null}
+                              <Link
+                                href={`/students/${account.studentId}`}
+                                className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-ink"
+                              >
+                                Statement <ArrowRight className="size-3" />
+                              </Link>
+                            </div>
                           </Td>
                         </tr>
                       ))}
@@ -625,8 +640,8 @@ export default async function FinancePage({
             <div>
               <h2 className="text-sm font-semibold text-ink">Immutable ledger activity</h2>
               <p className="mt-0.5 text-xs text-muted">
-                Append-only entries for {termLabel.toLowerCase()}. Refunds are posted as compensating
-                entries; original charges and receipts are never edited or deleted.
+                Append-only entries for {termLabel.toLowerCase()}. Refunds and charge removals are posted as
+                compensating entries; original charges and receipts are never edited or deleted.
               </p>
             </div>
             <span className="shrink-0 text-xs text-muted">Latest {recentLedger.length}</span>

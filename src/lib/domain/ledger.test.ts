@@ -29,6 +29,17 @@ describe("summarizeLedger", () => {
     expect(totals.outstanding).toBe(11_000);
   });
 
+  it("deducts charge reversals from billed totals", () => {
+    const totals = summarizeLedger([
+      { type: "CHARGE", amount: 10_000 },
+      { type: "REVERSAL", amount: 4_000 },
+    ]);
+
+    expect(totals.charged).toBe(6_000);
+    expect(totals.balance).toBe(6_000);
+    expect(totals.outstanding).toBe(6_000);
+  });
+
   it("keeps a credit balance negative but floors outstanding at zero", () => {
     const totals = summarizeLedger([
       { type: "CHARGE", amount: 5_000 },
@@ -66,6 +77,7 @@ describe("refundableAmount", () => {
 describe("ledgerSign", () => {
   it("uses positive signs for charges and refunds and a negative sign for payments", () => {
     expect(ledgerSign("CHARGE")).toBe("+");
+    expect(ledgerSign("REVERSAL")).toBe("+");
     expect(ledgerSign("REFUND")).toBe("+");
     expect(ledgerSign("PAYMENT")).toBe("-");
   });

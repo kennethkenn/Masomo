@@ -69,6 +69,7 @@ enum LedgerEntryType {
   CHARGE
   PAYMENT
   REFUND
+  REVERSAL
 }
 
 enum AttendanceStatus {
@@ -519,7 +520,9 @@ model Payment {
 }
 
 /// Append-only finance ledger. Never update or delete rows here: post a REFUND or
-/// another compensating entry instead so the audit trail stays intact.
+/// REVERSAL compensating entry instead so the audit trail stays intact. The charge
+/// relation is nullable on delete so a mistaken bill can be removed after its
+/// reversal is posted, while the ledger entries themselves remain.
 model LedgerEntry {
   id           String          @id @default(cuid())
   schoolId     String
@@ -536,7 +539,7 @@ model LedgerEntry {
   paymentId    String?
   payment      Payment?        @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   chargeId     String?
-  charge       Charge?         @relation(fields: [chargeId], references: [id], onDelete: Restrict)
+  charge       Charge?         @relation(fields: [chargeId], references: [id], onDelete: SetNull)
   recordedById String?
   recordedBy   User?           @relation("LedgerRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
   createdAt    DateTime        @default(now())
