@@ -115,7 +115,7 @@ export default async function ExamsPage({
                       </Td>
                       <Td>
                         <span className="text-[13px] text-ink">
-                          {exam.term ? `${exam.term.label} ${exam.term.year}` : "—"}
+                          {exam.term ? `${exam.term.label} ${exam.term.year}` : "-"}
                         </span>
                       </Td>
                       <Td>
@@ -125,7 +125,7 @@ export default async function ExamsPage({
                         <span className="tabular text-xs text-muted">
                           {exam.opens || exam.closes
                             ? `${formatDate(exam.opens)} – ${formatDate(exam.closes)}`
-                            : "—"}
+                            : "-"}
                         </span>
                       </Td>
                       <Td className="text-right">

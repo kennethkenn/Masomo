@@ -218,7 +218,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Sea
                         </span>
                       </Td>
                       <Td>
-                        <span className="block text-[13px] text-ink">{student.guardianName || "—"}</span>
+                        <span className="block text-[13px] text-ink">{student.guardianName || "-"}</span>
                         {student.guardianPhone ? (
                           <span className="block text-xs text-muted">{student.guardianPhone}</span>
                         ) : null}

@@ -71,5 +71,5 @@ export function findTermClash(
 }
 
 export function clashMessage(clash: ExistingTermRange) {
-  return `These dates overlap with ${clash.label} ${clash.year}. Terms cannot share or overlap dates — adjust the dates and try again.`;
+  return `These dates overlap with ${clash.label} ${clash.year}. Terms cannot share or overlap dates - adjust the dates and try again.`;
 }

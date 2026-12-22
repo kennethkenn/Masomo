@@ -1,4 +1,4 @@
-// Masomo v2 — school management platform
+// Masomo v2 - school management platform
 // PostgreSQL + Prisma ORM 7
 
 generator client {

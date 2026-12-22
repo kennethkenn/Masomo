@@ -647,18 +647,18 @@ export default async function ReportCardPage({
                                       <>
                                         {combinedCategories.map((category) => (
                                           <Td key={category.key} className="tabular text-right">
-                                            {row.assessmentScores?.[category.key]?.toFixed(1) ?? "—"}
+                                            {row.assessmentScores?.[category.key]?.toFixed(1) ?? "-"}
                                           </Td>
                                         ))}
                                         <Td className="tabular text-right font-semibold">
-                                          {score?.toFixed(1) ?? "—"}
+                                          {score?.toFixed(1) ?? "-"}
                                         </Td>
                                       </>
                                     ) : (
                                       <>
                                         <Td className="text-right">
                                           <span className="tabular text-[13px]">
-                                            {absent ? "Absent" : score != null ? `${score} / ${resultMaxMarks}` : "—"}
+                                            {absent ? "Absent" : score != null ? `${score} / ${resultMaxMarks}` : "-"}
                                           </span>
                                         </Td>
                                         <Td>
@@ -667,14 +667,14 @@ export default async function ReportCardPage({
                                               {band.label}
                                             </span>
                                           ) : (
-                                            <span className="text-xs text-muted">—</span>
+                                            <span className="text-xs text-muted">-</span>
                                           )}
                                         </Td>
                                       </>
                                     )}
                                     <Td className="text-right">
                                       <span className="tabular text-[13px] text-muted">
-                                        {row.rank != null ? row.rank : "—"}
+                                        {row.rank != null ? row.rank : "-"}
                                       </span>
                                     </Td>
                                   </tr>
@@ -691,7 +691,7 @@ export default async function ReportCardPage({
                               isCombined ? "Weighted average" : "Average",
                               subjectSelection.stats.average != null
                                 ? subjectSelection.stats.average.toFixed(1)
-                                : "—",
+                                : "-",
                             ],
                             [
                               "Highest",
@@ -699,7 +699,7 @@ export default async function ReportCardPage({
                                 ? isCombined
                                   ? subjectSelection.stats.high.toFixed(1)
                                   : `${subjectSelection.stats.high} / ${resultMaxMarks}`
-                                : "—",
+                                : "-",
                             ],
                           ].map(([label, value]) => (
                             <div key={label} className="bg-[var(--color-surface)] p-3 rounded-md">
@@ -736,7 +736,7 @@ export default async function ReportCardPage({
                               {student.admNo} · {student.class?.name ?? "Unassigned"}
                             </p>
                           </div>
-                          <Badge tone="neutral">{student.class?.name ?? "—"}</Badge>
+                          <Badge tone="neutral">{student.class?.name ?? "-"}</Badge>
                         </div>
                         {isCombined ? (
                           marks.length ? (
@@ -759,11 +759,11 @@ export default async function ReportCardPage({
                                       <td className="py-2 pr-2 text-muted">{mark.subjectName}</td>
                                       {combinedCategories.map((category) => (
                                         <td key={category.key} className="tabular py-2 pl-2 text-right">
-                                          {mark.assessmentScores?.[category.key]?.toFixed(1) ?? "—"}
+                                          {mark.assessmentScores?.[category.key]?.toFixed(1) ?? "-"}
                                         </td>
                                       ))}
                                       <td className="tabular py-2 pl-2 text-right font-semibold text-brand">
-                                        {mark.score?.toFixed(1) ?? "—"}
+                                        {mark.score?.toFixed(1) ?? "-"}
                                       </td>
                                     </tr>
                                   ))}
@@ -785,7 +785,7 @@ export default async function ReportCardPage({
                                         ? "Absent"
                                         : mark.score != null
                                           ? `${mark.score.toFixed(1)}/${mark.maxMarks}`
-                                          : "—"}
+                                          : "-"}
                                     </span>
                                     {mark.band ? (
                                       <span className="rounded bg-canvas px-1.5 py-0.5 text-[11px] font-semibold text-muted">
@@ -814,7 +814,7 @@ export default async function ReportCardPage({
                             <div className="text-right">
                               <span className="text-xs text-muted">Class rank</span>
                               <p className="tabular text-sm font-semibold text-ink">
-                                {classRank != null ? `${classRank} of ${classSize}` : "—"}
+                                {classRank != null ? `${classRank} of ${classSize}` : "-"}
                               </p>
                             </div>
                           </div>
@@ -1014,10 +1014,10 @@ function LearnerSheet({
                     <>
                       {combinedCategories.map((category) => (
                         <td key={category.key} className="num">
-                          {mark.assessmentScores?.[category.key]?.toFixed(1) ?? "—"}
+                          {mark.assessmentScores?.[category.key]?.toFixed(1) ?? "-"}
                         </td>
                       ))}
-                      <td className="num font-semibold">{mark.score?.toFixed(1) ?? "—"}</td>
+                      <td className="num font-semibold">{mark.score?.toFixed(1) ?? "-"}</td>
                     </>
                   ) : (
                     <>
@@ -1026,9 +1026,9 @@ function LearnerSheet({
                           ? "Absent"
                           : mark.score != null
                             ? `${mark.score.toFixed(1)} / ${mark.maxMarks}`
-                            : "—"}
+                            : "-"}
                       </td>
-                      <td>{band?.label ?? "—"}</td>
+                      <td>{band?.label ?? "-"}</td>
                     </>
                   )}
                   {!isCombined ? (
@@ -1047,23 +1047,23 @@ function LearnerSheet({
         items={[
           {
             label: "Total",
-            value: validCount ? String(total) : "—",
+            value: validCount ? String(total) : "-",
             hint: validCount ? `${validCount} subjects` : undefined,
           },
           {
             label: isCombined ? "Weighted mean" : "Mean score",
-            value: mean != null ? mean.toFixed(1) : "—",
+            value: mean != null ? mean.toFixed(1) : "-",
           },
           ...(!isCombined
             ? [{
               label: "Overall grade",
-              value: overallBand?.label ?? "—",
+              value: overallBand?.label ?? "-",
               hint: overallBand?.name,
             }]
             : []),
           {
             label: "Class rank",
-            value: classRank != null ? `${classRank} of ${classSize}` : "—",
+            value: classRank != null ? `${classRank} of ${classSize}` : "-",
             hint: "By mean score",
           },
         ]}
@@ -1162,21 +1162,21 @@ function ClassSubjectSheet({
                     <>
                       {combinedCategories.map((category) => (
                         <td key={category.key} className="num">
-                          {student.assessmentScores?.[category.key]?.toFixed(1) ?? "—"}
+                          {student.assessmentScores?.[category.key]?.toFixed(1) ?? "-"}
                         </td>
                       ))}
-                      <td className="num font-semibold">{student.score?.toFixed(1) ?? "—"}</td>
+                      <td className="num font-semibold">{student.score?.toFixed(1) ?? "-"}</td>
                     </>
                   ) : (
                     <>
                       <td className="num">
-                        {absent ? "Absent" : score != null ? `${score.toFixed(1)} / ${resultMaxMarks}` : "—"}
+                        {absent ? "Absent" : score != null ? `${score.toFixed(1)} / ${resultMaxMarks}` : "-"}
                       </td>
-                      <td>{band?.label ?? "—"}</td>
+                      <td>{band?.label ?? "-"}</td>
                     </>
                   )}
                   <td className="num">
-                    {student.rank != null ? student.rank : "—"}
+                    {student.rank != null ? student.rank : "-"}
                   </td>
                 </tr>
               );

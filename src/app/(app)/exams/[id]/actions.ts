@@ -189,7 +189,7 @@ export async function enterMarks(
     action: "mark.entered",
     entityType: "mark",
     entityId: `${parsed.data.examId}-${parsed.data.studentId}-${parsed.data.subjectId}`,
-    summary: `Entered score ${score ?? "—"} for ${student.firstName} ${student.lastName} in ${subject.name}`,
+    summary: `Entered score ${score ?? "-"} for ${student.firstName} ${student.lastName} in ${subject.name}`,
   });
 
   refresh(parsed.data.examId);

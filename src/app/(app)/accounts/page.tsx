@@ -154,7 +154,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Sea
                           {user.staff.name}
                         </Link>
                       ) : (
-                        <span className="text-xs text-muted">—</span>
+                        <span className="text-xs text-muted">-</span>
                       )}
                     </Td>
                     <Td>

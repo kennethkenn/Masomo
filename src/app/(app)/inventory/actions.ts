@@ -110,7 +110,7 @@ export async function createInventoryItem(
     action: "inventory.created",
     entityType: "inventory_item",
     entityId: itemId,
-    summary: `Added inventory item ${parsed.data.code} — ${parsed.data.name} (${parsed.data.quantity} ${parsed.data.unit})`,
+    summary: `Added inventory item ${parsed.data.code} - ${parsed.data.name} (${parsed.data.quantity} ${parsed.data.unit})`,
   });
 
   refresh();
@@ -190,7 +190,7 @@ export async function updateInventoryItem(
     action: "inventory.updated",
     entityType: "inventory_item",
     entityId: id,
-    summary: `Updated inventory item ${parsed.data.code} — ${parsed.data.name} (${parsed.data.quantity} ${parsed.data.unit}, ${parsed.data.condition.toLowerCase()})`,
+    summary: `Updated inventory item ${parsed.data.code} - ${parsed.data.name} (${parsed.data.quantity} ${parsed.data.unit}, ${parsed.data.condition.toLowerCase()})`,
   });
 
   refresh(id);
@@ -219,7 +219,7 @@ export async function deleteInventoryItem(formData: FormData) {
     action: "inventory.deleted",
     entityType: "inventory_item",
     entityId: item.id,
-    summary: `Deleted inventory item ${item.code} — ${item.name}`,
+    summary: `Deleted inventory item ${item.code} - ${item.name}`,
   });
 
   refresh();

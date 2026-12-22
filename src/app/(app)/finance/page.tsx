@@ -319,7 +319,7 @@ export default async function FinancePage({
                           <span className="tabular text-[13px] font-semibold text-ink">
                             {row.charged > 0
                               ? `${Math.round((row.paid / row.charged) * 100)}%`
-                              : "—"}
+                              : "-"}
                           </span>
                         </Td>
                       </tr>
@@ -515,7 +515,7 @@ export default async function FinancePage({
                         </Td>
                         <Td>
                           <span className="text-xs text-muted">
-                            {payment.recordedBy?.name ?? "—"}
+                            {payment.recordedBy?.name ?? "-"}
                           </span>
                         </Td>
                       </tr>
@@ -584,7 +584,7 @@ export default async function FinancePage({
                         </span>
                       </Td>
                       <Td>
-                        <span className="text-xs text-ink">{entry.description || "—"}</span>
+                        <span className="text-xs text-ink">{entry.description || "-"}</span>
                         {entry.receiptNo || entry.reference ? (
                           <span className="block font-mono text-[11px] text-muted">
                             {[entry.receiptNo, entry.reference].filter(Boolean).join(" · ")}

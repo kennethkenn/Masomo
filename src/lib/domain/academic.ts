@@ -44,7 +44,7 @@ export function classDisplayName(level: string, stream: string) {
 
 export function gradeLabel(score: number, bands: { label: string; minScore: number; maxScore: number }[]) {
   return (
-    bands.find((band) => score >= band.minScore && score <= band.maxScore)?.label ?? "—"
+    bands.find((band) => score >= band.minScore && score <= band.maxScore)?.label ?? "-"
   );
 }
 

@@ -90,11 +90,11 @@ export default async function InventoryItemPage({
               </div>
               <div>
                 <dt className="text-xs font-medium text-muted">Location</dt>
-                <dd className="mt-1 text-ink">{item.location || "—"}</dd>
+                <dd className="mt-1 text-ink">{item.location || "-"}</dd>
               </div>
               <div>
                 <dt className="text-xs font-medium text-muted">Custodian</dt>
-                <dd className="mt-1 text-ink">{item.custodian || "—"}</dd>
+                <dd className="mt-1 text-ink">{item.custodian || "-"}</dd>
               </div>
             </dl>
             {item.notes ? (

@@ -96,7 +96,7 @@ Menu items are limited by the user's role and the school's enabled modules. Teac
 
 ![Report card scope, assessment, view, and print controls](images/report-card-filters.svg)
 
-The example below shows the layout: assessment names are column headings, and the rows contain numbers only—no letter bands or repeated `name: number` labels. Values are normalized and shown without a `/100` suffix.
+The example below shows the layout: assessment names are column headings, and the rows contain numbers only-no letter bands or repeated `name: number` labels. Values are normalized and shown without a `/100` suffix.
 
 ![Example combined report layout with numeric assessment results](images/report-example.svg)
 
@@ -118,5 +118,5 @@ The report combines published assessments in the active term. Default weights ar
 
 ## Next
 
-- [Full system guide](system-guide.md) — detailed module workflows, security and access, testing, maintenance, and troubleshooting.
-- [Project README](../README.md) — development requirements and common commands.
+- [Full system guide](system-guide.md) - detailed module workflows, security and access, testing, maintenance, and troubleshooting.
+- [Project README](../README.md) - development requirements and common commands.

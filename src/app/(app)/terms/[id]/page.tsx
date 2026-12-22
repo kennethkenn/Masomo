@@ -218,7 +218,7 @@ export default async function TermDetailPage({
             ) : (
               <details className="mt-3 rounded-md border border-line bg-canvas/60 px-3 py-2.5">
                 <summary className="cursor-pointer text-xs font-semibold text-danger">
-                  I understand — show delete button
+                  I understand - show delete button
                 </summary>
                 <form action={deleteTerm} className="mt-3">
                   <input type="hidden" name="id" value={term.id} />

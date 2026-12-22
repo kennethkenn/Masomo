@@ -214,12 +214,12 @@ export default async function StudentProfilePage({
             <dl className="mt-4 grid gap-x-6 gap-y-4 text-xs sm:grid-cols-2">
               {[
                 ["Admission number", student.admNo],
-                ["UPI", student.upi || "—"],
+                ["UPI", student.upi || "-"],
                 ["Gender", student.gender === "FEMALE" ? "Female" : "Male"],
                 ["Boarding", student.boarding === "BOARDER" ? "Boarder" : "Day scholar"],
                 ["Class", student.class?.name ?? "Unassigned"],
                 ["Admitted", formatDate(student.createdAt)],
-                ["Guardian", student.guardianName || "—"],
+                ["Guardian", student.guardianName || "-"],
                 ["Relationship", student.relation || "Guardian"],
               ].map(([label, value]) => (
                 <div key={label}>
@@ -481,7 +481,7 @@ export default async function StudentProfilePage({
                       </span>
                       <span className="flex items-center gap-2">
                         <span className="tabular text-sm font-semibold text-ink">
-                          {mark.absent ? "Absent" : `${mark.score ?? "—"}/${mark.exam.maxMarks}`}
+                          {mark.absent ? "Absent" : `${mark.score ?? "-"}/${mark.exam.maxMarks}`}
                         </span>
                         {grade ? (
                           <span
@@ -569,7 +569,7 @@ export default async function StudentProfilePage({
             />
             <div className="mt-4 flex items-end justify-between">
               <div>
-                <p className="tabular text-3xl font-semibold">{rate === null ? "—" : `${rate}%`}</p>
+                <p className="tabular text-3xl font-semibold">{rate === null ? "-" : `${rate}%`}</p>
                 <p className="text-xs text-muted">
                   {student.attendancePresent} of {student.attendanceTotal} days
                 </p>
@@ -628,7 +628,7 @@ export default async function StudentProfilePage({
               ) : (
                 <details className="mt-3 rounded-md border border-line bg-canvas/60 px-3 py-2.5">
                   <summary className="cursor-pointer text-xs font-semibold text-danger">
-                    I understand — show delete button
+                    I understand - show delete button
                   </summary>
                   <form action={deleteStudent} className="mt-3">
                     <input type="hidden" name="id" value={student.id} />

@@ -24,16 +24,16 @@ Masomo is a full-stack Next.js application for schools that want a focused, prac
 
 ## ✨ Features
 
-- **Student management** — admissions, class placement, learner records, and student details
-- **Staff and accounts** — staff records, role-based access, password management, and account controls
-- **Academic structure** — classes, streams, subjects, terms, grade bands, assessment types, and weights
-- **Attendance** — class registers and date-based attendance capture
-- **Exams and results** — assessment setup, mark entry, publishing, and report generation
-- **Finance** — fee structures, charges, collections, refunds, removals, and statements
-- **Timetables** — schedules for classes and teaching assignments
-- **Reports** — report cards, class rankings, fee statements, and term summaries
-- **Operations** — inventory, discipline, lesson plans, communication records, and audit trails
-- **One-time setup** — initialize the school, active term, defaults, and first Principal account
+- **Student management** - admissions, class placement, learner records, and student details
+- **Staff and accounts** - staff records, role-based access, password management, and account controls
+- **Academic structure** - classes, streams, subjects, terms, grade bands, assessment types, and weights
+- **Attendance** - class registers and date-based attendance capture
+- **Exams and results** - assessment setup, mark entry, publishing, and report generation
+- **Finance** - fee structures, charges, collections, refunds, removals, and statements
+- **Timetables** - schedules for classes and teaching assignments
+- **Reports** - report cards, class rankings, fee statements, and term summaries
+- **Operations** - inventory, discipline, lesson plans, communication records, and audit trails
+- **One-time setup** - initialize the school, active term, defaults, and first Principal account
 
 ## 🖼️ Screenshots
 
@@ -128,9 +128,9 @@ Open [http://localhost:3000](http://localhost:3000). An empty database will open
 
 ## 📚 Documentation
 
-- [Visual quick start](docs/quick-start.md) — setup, navigation, and report walkthrough
-- [System setup and user guide](docs/system-guide.md) — roles, workflows, reports, operations, and troubleshooting
-- [Doxygen configuration](Doxyfile) — generate HTML documentation with `doxygen Doxyfile`
+- [Visual quick start](docs/quick-start.md) - setup, navigation, and report walkthrough
+- [System setup and user guide](docs/system-guide.md) - roles, workflows, reports, operations, and troubleshooting
+- [Doxygen configuration](Doxyfile) - generate HTML documentation with `doxygen Doxyfile`
 
 ## 🛠️ Development
 

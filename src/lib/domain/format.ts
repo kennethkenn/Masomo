@@ -8,9 +8,9 @@ export function formatKES(amount: number, options?: { compact?: boolean }) {
 }
 
 export function formatDate(value: string | Date | null | undefined, style: "short" | "long" = "short") {
-  if (!value) return "—";
+  if (!value) return "-";
   const date = typeof value === "string" ? new Date(value) : value;
-  if (Number.isNaN(date.getTime())) return "—";
+  if (Number.isNaN(date.getTime())) return "-";
   return new Intl.DateTimeFormat("en-KE", {
     day: "numeric",
     month: style === "long" ? "long" : "short",
@@ -20,9 +20,9 @@ export function formatDate(value: string | Date | null | undefined, style: "shor
 }
 
 export function formatDateTime(value: string | Date | null | undefined) {
-  if (!value) return "—";
+  if (!value) return "-";
   const date = typeof value === "string" ? new Date(value) : value;
-  if (Number.isNaN(date.getTime())) return "—";
+  if (Number.isNaN(date.getTime())) return "-";
   return new Intl.DateTimeFormat("en-KE", {
     day: "numeric",
     month: "short",
@@ -52,9 +52,9 @@ export function dateInputValue(value: string | Date | null | undefined) {
 }
 
 export function monthDay(value: string | Date | null | undefined) {
-  if (!value) return "—";
+  if (!value) return "-";
   const date = typeof value === "string" ? new Date(value) : value;
-  if (Number.isNaN(date.getTime())) return "—";
+  if (Number.isNaN(date.getTime())) return "-";
   return new Intl.DateTimeFormat("en-KE", {
     day: "numeric",
     month: "short",
@@ -93,9 +93,8 @@ export function amountInWords(amount: number): string {
     if (value < 100) {
       return `${tens[Math.floor(value / 10)]}${value % 10 ? `-${ones[value % 10]}` : ""}`;
     }
-    return `${ones[Math.floor(value / 100)]} hundred${
-      value % 100 ? ` and ${belowThousand(value % 100)}` : ""
-    }`;
+    return `${ones[Math.floor(value / 100)]} hundred${value % 100 ? ` and ${belowThousand(value % 100)}` : ""
+      }`;
   }
 
   function words(value: number): string {
@@ -112,8 +111,7 @@ export function amountInWords(amount: number): string {
 
   const shillings = Math.floor(Math.abs(amount));
   const cents = Math.round((Math.abs(amount) - shillings) * 100);
-  const sentence = `${words(shillings)} shilling${shillings === 1 ? "" : "s"}${
-    cents ? ` and ${words(cents)} cent${cents === 1 ? "" : "s"}` : ""
-  } only`;
+  const sentence = `${words(shillings)} shilling${shillings === 1 ? "" : "s"}${cents ? ` and ${words(cents)} cent${cents === 1 ? "" : "s"}` : ""
+    } only`;
   return sentence.charAt(0).toUpperCase() + sentence.slice(1);
 }

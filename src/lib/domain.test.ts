@@ -38,8 +38,8 @@ describe("formatDate", () => {
   });
 
   it("returns em dash for null", () => {
-    expect(formatDate(null)).toBe("—");
-    expect(formatDate(undefined)).toBe("—");
+    expect(formatDate(null)).toBe("-");
+    expect(formatDate(undefined)).toBe("-");
   });
 });
 

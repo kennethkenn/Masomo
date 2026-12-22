@@ -210,7 +210,7 @@ export default async function InventoryPage({
                             ) : null}
                           </Td>
                           <Td>
-                            <p className="text-xs text-ink">{item.location || "—"}</p>
+                            <p className="text-xs text-ink">{item.location || "-"}</p>
                             <p className="text-xs text-muted">{item.custodian || "No custodian"}</p>
                             <p className="mt-0.5 text-[11px] text-muted">
                               Checked {formatDate(item.lastCheckedAt)}

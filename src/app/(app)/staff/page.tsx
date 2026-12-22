@@ -157,10 +157,10 @@ export default async function StaffPage({ searchParams }: { searchParams: Search
                         <span className="text-[13px] text-ink">{ROLE_LABELS[member.role as Role]}</span>
                       </Td>
                       <Td>
-                        <span className="font-mono text-xs text-muted">{member.tsc || "—"}</span>
+                        <span className="font-mono text-xs text-muted">{member.tsc || "-"}</span>
                       </Td>
                       <Td>
-                        <span className="block text-[13px] text-ink">{member.phone || "—"}</span>
+                        <span className="block text-[13px] text-ink">{member.phone || "-"}</span>
                         {member.email ? (
                           <span className="block text-xs text-muted">{member.email}</span>
                         ) : null}

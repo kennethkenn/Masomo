@@ -126,7 +126,7 @@ export default async function ExamDetailPage({
     <>
       <PageHeader
         title={exam.name}
-        description={`${exam.term ? `${exam.term.label} ${exam.term.year}` : "—"} · Max ${exam.maxMarks}`}
+        description={`${exam.term ? `${exam.term.label} ${exam.term.year}` : "-"} · Max ${exam.maxMarks}`}
         meta={
           <Badge tone={STATUS_TONES[exam.status] ?? "neutral"}>
             {examStatusLabel(exam.status)}
@@ -326,10 +326,10 @@ export default async function ExamDetailPage({
                           );
                         })}
                         <Td className="text-right tabular">
-                          {validScores.length ? <span className="text-xs text-ink">{total}</span> : <span className="text-xs text-muted">—</span>}
+                          {validScores.length ? <span className="text-xs text-ink">{total}</span> : <span className="text-xs text-muted">-</span>}
                         </Td>
                         <Td className="text-right tabular">
-                          {mean != null ? <span className="text-xs text-ink">{mean.toFixed(1)}</span> : <span className="text-xs text-muted">—</span>}
+                          {mean != null ? <span className="text-xs text-ink">{mean.toFixed(1)}</span> : <span className="text-xs text-muted">-</span>}
                         </Td>
                       </tr>
                     );

@@ -88,7 +88,7 @@ export default async function TimetablePage({
                         href={`/timetable/${tt.id}`}
                         className="text-[13px] font-medium text-ink hover:text-brand"
                       >
-                        {tt.term ? `${tt.term.label} ${tt.term.year}` : "—"}
+                        {tt.term ? `${tt.term.label} ${tt.term.year}` : "-"}
                       </Link>
                     </Td>
                     <Td>

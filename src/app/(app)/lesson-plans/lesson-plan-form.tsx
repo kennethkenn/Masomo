@@ -91,7 +91,7 @@ export function LessonPlanForm({
           id="plan-title"
           name="title"
           required
-          placeholder="e.g. Quadratic equations — factorisation"
+          placeholder="e.g. Quadratic equations - factorisation"
         />
       </Field>
 

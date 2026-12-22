@@ -426,7 +426,7 @@ export default async function DashboardPage() {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[13px] font-medium text-ink">{exam.name}</p>
                         <p className="text-xs text-muted">
-                          {exam.term ? `${exam.term.label} ${exam.term.year}` : "—"} · {exam._count.marks} marks
+                          {exam.term ? `${exam.term.label} ${exam.term.year}` : "-"} · {exam._count.marks} marks
                         </p>
                       </div>
                       <Badge tone={EXAM_TONE[exam.status] ?? "neutral"}>

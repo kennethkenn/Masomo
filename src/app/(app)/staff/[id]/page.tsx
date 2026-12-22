@@ -115,9 +115,8 @@ export default async function StaffProfilePage({
       <PageHeader
         eyebrow={ROLE_LABELS[member.role as Role]}
         title={member.name}
-        description={`${member.tsc ? `TSC ${member.tsc} · ` : ""}Joined ${formatDate(member.joinedAt)} · ${
-          member.maxPerDay
-        } period${member.maxPerDay === 1 ? "" : "s"} per day`}
+        description={`${member.tsc ? `TSC ${member.tsc} · ` : ""}Joined ${formatDate(member.joinedAt)} · ${member.maxPerDay
+          } period${member.maxPerDay === 1 ? "" : "s"} per day`}
         meta={
           <>
             <Badge tone={statusTone}>{STAFF_STATUS_LABELS[member.status as StaffStatusValue]}</Badge>
@@ -147,12 +146,12 @@ export default async function StaffProfilePage({
 
             <dl className="mt-5 grid gap-x-6 gap-y-4 text-xs sm:grid-cols-2">
               {[
-                ["TSC number", member.tsc || "—"],
-                ["Phone", member.phone || "—"],
-                ["Email", member.email || "—"],
+                ["TSC number", member.tsc || "-"],
+                ["Phone", member.phone || "-"],
+                ["Email", member.email || "-"],
                 ["Joined", formatDate(member.joinedAt)],
                 ["Max periods/day", String(member.maxPerDay)],
-                ["Initials", member.initials || "—"],
+                ["Initials", member.initials || "-"],
               ].map(([label, value]) => (
                 <div key={label}>
                   <dt className="text-xs font-bold uppercase text-muted">
@@ -405,7 +404,7 @@ export default async function StaffProfilePage({
               ) : (
                 <details className="mt-3 rounded-md border border-line bg-canvas/60 px-3 py-2.5">
                   <summary className="cursor-pointer text-xs font-semibold text-danger">
-                    I understand — show delete button
+                    I understand - show delete button
                   </summary>
                   <form action={deleteStaff} className="mt-3">
                     <input type="hidden" name="id" value={member.id} />

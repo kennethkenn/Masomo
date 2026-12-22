@@ -103,7 +103,7 @@ export async function removeCharge(formData: FormData) {
     action: "charge.removed",
     entityType: "charge",
     entityId: entry.chargeId,
-    summary: `Removed ${entry.amount} KES charge for ${entry.charge.student.firstName} ${entry.charge.student.lastName} (${entry.charge.student.admNo}) (${entry.charge.term.label} ${entry.charge.term.year}) — ${parsed.data.reason}`,
+    summary: `Removed ${entry.amount} KES charge for ${entry.charge.student.firstName} ${entry.charge.student.lastName} (${entry.charge.student.admNo}) (${entry.charge.term.label} ${entry.charge.term.year}) - ${parsed.data.reason}`,
     diff: {
       before: { total: entry.amount, items: entry.charge.items.length },
       after: { reversed: entry.amount },
@@ -207,7 +207,7 @@ export async function refundPayment(formData: FormData) {
     action: "payment.refunded",
     entityType: "ledger_entry",
     entityId: refundId,
-    summary: `Reimbursed ${parsed.data.amount} KES against receipt ${payment.receiptNo} for ${payment.student.firstName} ${payment.student.lastName} (${payment.term.label} ${payment.term.year}) — ${parsed.data.reason}`,
+    summary: `Reimbursed ${parsed.data.amount} KES against receipt ${payment.receiptNo} for ${payment.student.firstName} ${payment.student.lastName} (${payment.term.label} ${payment.term.year}) - ${parsed.data.reason}`,
     diff: {
       before: { receiptNo: payment.receiptNo, paymentAmount: payment.amount, refunded },
       after: { refunded: refunded + parsed.data.amount },

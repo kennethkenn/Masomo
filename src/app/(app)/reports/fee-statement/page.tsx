@@ -82,25 +82,25 @@ export default async function FeeStatementPage({
     }),
     requestedStudent
       ? db.student.findFirst({
-          where: { id: requestedStudent, schoolId: school.id },
-          include: {
-            class: { select: { id: true, name: true } },
-            ledgerEntries: {
-              where: { schoolId: school.id, ...(effectiveTermId ? { termId: effectiveTermId } : {}) },
-              orderBy: { createdAt: "asc" },
-              select: {
-                id: true,
-                type: true,
-                amount: true,
-                description: true,
-                receiptNo: true,
-                reference: true,
-                createdAt: true,
-                term: { select: { label: true, year: true } },
-              },
+        where: { id: requestedStudent, schoolId: school.id },
+        include: {
+          class: { select: { id: true, name: true } },
+          ledgerEntries: {
+            where: { schoolId: school.id, ...(effectiveTermId ? { termId: effectiveTermId } : {}) },
+            orderBy: { createdAt: "asc" },
+            select: {
+              id: true,
+              type: true,
+              amount: true,
+              description: true,
+              receiptNo: true,
+              reference: true,
+              createdAt: true,
+              term: { select: { label: true, year: true } },
             },
           },
-        })
+        },
+      })
       : Promise.resolve(null),
   ]);
 
@@ -130,21 +130,20 @@ export default async function FeeStatementPage({
   const learnerOptions =
     selectedStudent && !students.some((student) => student.id === selectedStudent.id)
       ? [
-          {
-            id: selectedStudent.id,
-            admNo: selectedStudent.admNo,
-            firstName: selectedStudent.firstName,
-            lastName: selectedStudent.lastName,
-          },
-          ...students,
-        ]
+        {
+          id: selectedStudent.id,
+          admNo: selectedStudent.admNo,
+          firstName: selectedStudent.firstName,
+          lastName: selectedStudent.lastName,
+        },
+        ...students,
+      ]
       : students;
   const filterQuery = new URLSearchParams();
   if (classId) filterQuery.set("class", classId);
   if (selectedTermId) filterQuery.set("term", selectedTermId);
-  const allStatementsHref = `/reports/fee-statement${
-    filterQuery.toString() ? `?${filterQuery.toString()}` : ""
-  }`;
+  const allStatementsHref = `/reports/fee-statement${filterQuery.toString() ? `?${filterQuery.toString()}` : ""
+    }`;
   const statementHref = (studentId: string) => {
     const query = new URLSearchParams(filterQuery);
     query.set("student", studentId);
@@ -251,9 +250,8 @@ export default async function FeeStatementPage({
               <div className="text-right">
                 <p className="text-xs font-bold uppercase text-muted">Balance</p>
                 <p
-                  className={`tabular mt-0.5 text-lg font-semibold ${
-                    selectedTotals.balance > 0 ? "text-danger" : "text-success"
-                  }`}
+                  className={`tabular mt-0.5 text-lg font-semibold ${selectedTotals.balance > 0 ? "text-danger" : "text-success"
+                    }`}
                 >
                   {formatKES(selectedTotals.balance)}
                 </p>
@@ -313,21 +311,21 @@ export default async function FeeStatementPage({
                         </Td>
                         <Td>
                           <span className="text-xs text-muted">
-                            {entry.receiptNo || entry.reference || "—"}
+                            {entry.receiptNo || entry.reference || "-"}
                           </span>
                         </Td>
                         <Td className="text-right tabular">
                           {entry.type === "CHARGE"
-                          ? formatKES(entry.amount)
-                          : entry.type === "REVERSAL"
-                            ? `-${formatKES(entry.amount)}`
-                            : "—"}
+                            ? formatKES(entry.amount)
+                            : entry.type === "REVERSAL"
+                              ? `-${formatKES(entry.amount)}`
+                              : "-"}
                         </Td>
                         <Td className="text-right tabular">
-                          {entry.type === "PAYMENT" ? formatKES(entry.amount) : "—"}
+                          {entry.type === "PAYMENT" ? formatKES(entry.amount) : "-"}
                         </Td>
                         <Td className="text-right tabular">
-                          {entry.type === "REFUND" ? formatKES(entry.amount) : "—"}
+                          {entry.type === "REFUND" ? formatKES(entry.amount) : "-"}
                         </Td>
                       </tr>
                     ))
@@ -388,9 +386,8 @@ export default async function FeeStatementPage({
                         </Td>
                         <Td className="text-right tabular">
                           <span
-                            className={`text-sm font-semibold ${
-                              balance > 0 ? "text-danger" : "text-success"
-                            }`}
+                            className={`text-sm font-semibold ${balance > 0 ? "text-danger" : "text-success"
+                              }`}
                           >
                             {formatKES(balance)}
                           </span>
@@ -482,19 +479,19 @@ export default async function FeeStatementPage({
                             {entry.term.label} {entry.term.year}
                           </span>
                         </td>
-                        <td>{entry.receiptNo || entry.reference || "—"}</td>
+                        <td>{entry.receiptNo || entry.reference || "-"}</td>
                         <td className="num">
                           {entry.type === "CHARGE"
-                          ? formatKES(entry.amount)
-                          : entry.type === "REVERSAL"
-                            ? `-${formatKES(entry.amount)}`
-                            : "—"}
+                            ? formatKES(entry.amount)
+                            : entry.type === "REVERSAL"
+                              ? `-${formatKES(entry.amount)}`
+                              : "-"}
                         </td>
                         <td className="num">
-                          {entry.type === "PAYMENT" ? formatKES(entry.amount) : "—"}
+                          {entry.type === "PAYMENT" ? formatKES(entry.amount) : "-"}
                         </td>
                         <td className="num">
-                          {entry.type === "REFUND" ? formatKES(entry.amount) : "—"}
+                          {entry.type === "REFUND" ? formatKES(entry.amount) : "-"}
                         </td>
                       </tr>
                     ))
@@ -583,9 +580,8 @@ export default async function FeeStatementPage({
                       <td className="num">{formatKES(paid)}</td>
                       <td className="num">{formatKES(refunded)}</td>
                       <td
-                        className={`num ${
-                          balance > 0 ? "doc-balance-due" : "doc-balance-clear"
-                        }`}
+                        className={`num ${balance > 0 ? "doc-balance-due" : "doc-balance-clear"
+                          }`}
                       >
                         {formatKES(balance)}
                       </td>
