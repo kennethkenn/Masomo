@@ -50,7 +50,7 @@ export default async function SettingsPage() {
             website: school.website,
             motto: school.motto,
             primaryColor: school.primaryColor,
-            logoUrl: school.logoUrl,
+            logoPath: school.logoPath,
           }}
         />
       </Card>

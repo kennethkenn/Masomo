@@ -1,19 +1,19 @@
 import { cn } from "@/lib/utils";
 
 export function LogoMark({
-  logoUrl,
+  logoPath,
   size = 32,
   className,
 }: {
-  logoUrl?: string | null;
+  logoPath?: string | null;
   size?: number;
   className?: string;
 }) {
-  if (logoUrl) {
+  if (logoPath) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={logoUrl}
+        src={logoPath}
         alt="School logo"
         width={size}
         height={size}

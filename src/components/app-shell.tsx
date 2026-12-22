@@ -95,9 +95,9 @@ function hexToRgbChannels(hex: string): string {
   const expanded =
     cleaned.length === 3
       ? cleaned
-          .split("")
-          .map((char) => char + char)
-          .join("")
+        .split("")
+        .map((char) => char + char)
+        .join("")
       : cleaned;
   if (!/^[0-9a-fA-F]{6}$/.test(expanded)) return "31, 92, 74";
   const value = Number.parseInt(expanded, 16);
@@ -127,7 +127,7 @@ export interface ShellUser {
 export interface ShellSchool {
   name: string;
   primaryColor: string;
-  logoUrl: string | null;
+  logoPath: string | null;
   modules: { key: ModuleKey; enabled: boolean }[];
 }
 
@@ -180,7 +180,7 @@ export function AppShell({
     <div className="flex h-full flex-col">
       <div className="flex h-14 items-center justify-between border-b border-white/[0.06] px-4">
         <Link href="/" onClick={onNavigate} className="flex min-w-0 items-center gap-2.5">
-          <LogoMark logoUrl={school.logoUrl} size={26} className="rounded" />
+          <LogoMark logoPath={school.logoPath} size={26} className="rounded" />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-semibold leading-tight text-white">
               {school.name}

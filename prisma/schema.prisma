@@ -160,7 +160,7 @@ model School {
   email            String    @default("")
   website          String    @default("")
   motto            String    @default("")
-  logoUrl          String?
+  logoPath         String?   @map("logoUrl")
   primaryColor     String    @default("#1E4D40")
   setupCompletedAt DateTime?
   createdAt        DateTime  @default(now())

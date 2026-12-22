@@ -2,6 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { randomUUID } from "node:crypto";
+import { mkdir, unlink, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireCapability } from "@/lib/auth/guard";
@@ -41,8 +44,53 @@ const schoolSchema = z.object({
   website: optionalUrl,
   motto: z.string().trim().max(160).optional().default(""),
   primaryColor: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "Choose a valid brand colour."),
-  logoUrl: optionalUrl,
 });
+
+const MAX_LOGO_SIZE = 2 * 1024 * 1024;
+const LOGO_DIRECTORY = path.join(process.cwd(), "uploads", "school-logos");
+const LOGO_PATH_PREFIX = "/api/school-logos/";
+
+async function saveSchoolLogo(file: File): Promise<string> {
+  if (file.size > MAX_LOGO_SIZE) {
+    throw new Error("Logo files must be 2 MB or smaller.");
+  }
+
+  const bytes = Buffer.from(await file.arrayBuffer());
+  let extension: string;
+  if (
+    bytes.length >= 8 &&
+    bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  ) {
+    extension = "png";
+  } else if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    extension = "jpg";
+  } else if (
+    bytes.length >= 12 &&
+    bytes.toString("ascii", 0, 4) === "RIFF" &&
+    bytes.toString("ascii", 8, 12) === "WEBP"
+  ) {
+    extension = "webp";
+  } else {
+    throw new Error("Choose a valid PNG, JPEG, or WebP image.");
+  }
+
+  const filename = `${randomUUID()}.${extension}`;
+  await mkdir(LOGO_DIRECTORY, { recursive: true });
+  await writeFile(path.join(LOGO_DIRECTORY, filename), bytes, { flag: "wx" });
+  return `${LOGO_PATH_PREFIX}${filename}`;
+}
+
+async function removeSchoolLogo(logoPath: string | null) {
+  const filename = logoPath?.startsWith(LOGO_PATH_PREFIX) ? logoPath.slice(LOGO_PATH_PREFIX.length) : "";
+  if (!/^[\da-f-]+\.(png|jpg|webp)$/i.test(filename)) return;
+  try {
+    await unlink(path.join(LOGO_DIRECTORY, filename));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      console.warn("Could not remove previous school logo", error);
+    }
+  }
+}
 
 export async function updateSchoolProfile(
   _prev: SchoolFormState | undefined,
@@ -63,25 +111,42 @@ export async function updateSchoolProfile(
     website: formData.get("website"),
     motto: formData.get("motto"),
     primaryColor: formData.get("primaryColor"),
-    logoUrl: formData.get("logoUrl"),
   });
 
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Check the form and try again." };
   }
 
+  const logoFile = formData.get("logoFile");
+  let newLogoPath: string | null = null;
+
+  if (logoFile instanceof File && logoFile.size > 0) {
+    try {
+      newLogoPath = await saveSchoolLogo(logoFile);
+    } catch (error) {
+      return {
+        error: error instanceof Error ? error.message : "The logo could not be uploaded. Try again.",
+      };
+    }
+  }
+
+  const logoPath = newLogoPath ?? (formData.get("removeLogo") === "on" ? null : school.logoPath);
+
   try {
     await db.school.update({
       where: { id: school.id },
       data: {
         ...parsed.data,
-        logoUrl: parsed.data.logoUrl || null,
+        logoPath,
       },
     });
   } catch (error) {
     console.error("update school failed", error);
+    if (newLogoPath) await removeSchoolLogo(newLogoPath);
     return { error: "The school profile could not be saved. Try again." };
   }
+
+  if (school.logoPath !== logoPath) await removeSchoolLogo(school.logoPath);
 
   await logAudit({
     schoolId: school.id,

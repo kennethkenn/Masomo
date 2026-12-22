@@ -35,7 +35,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
       school={{
         name: school.name,
         primaryColor: school.primaryColor,
-        logoUrl: school.logoUrl,
+        logoPath: school.logoPath,
         modules: modules.map((module) => ({
           key: module.key as ModuleKey,
           enabled: module.enabled,

@@ -10,7 +10,7 @@ export interface ReportSchool {
   email?: string | null;
   website?: string | null;
   motto?: string | null;
-  logoUrl?: string | null;
+  logoPath?: string | null;
 }
 
 export interface ReportDetail {
@@ -38,7 +38,7 @@ export function ReportHeader({
     <>
       <header className="doc-header">
         <div className="doc-brand">
-          <LogoMark logoUrl={school.logoUrl} size={42} className="rounded" />
+          <LogoMark logoPath={school.logoPath} size={42} className="rounded" />
           <div className="min-w-0">
             <p className="doc-school">{school.legalName || school.name}</p>
             {contact ? <p className="doc-muted">{contact}</p> : null}
@@ -86,9 +86,8 @@ export function ReportSheet({
 }) {
   return (
     <section
-      className={`sheet ${
-        orientation === "landscape" ? "sheet-landscape" : "sheet-a4"
-      } ${pageBreak ? "page-break" : ""} ${className}`.trim()}
+      className={`sheet ${orientation === "landscape" ? "sheet-landscape" : "sheet-a4"
+        } ${pageBreak ? "page-break" : ""} ${className}`.trim()}
     >
       {children}
     </section>

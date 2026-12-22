@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { AlertTriangle, CheckCircle2, Save } from "lucide-react";
 import { updateSchoolProfile, type SchoolFormState } from "./actions";
 import { Alert, Button, Field, Input, Textarea } from "@/components/ui";
+import { LogoMark } from "@/components/logo";
 
 export interface SchoolProfile {
   name: string;
@@ -17,7 +18,7 @@ export interface SchoolProfile {
   website: string;
   motto: string;
   primaryColor: string;
-  logoUrl: string | null;
+  logoPath: string | null;
 }
 
 export function SchoolForm({
@@ -125,14 +126,17 @@ export function SchoolForm({
               />
             </div>
           </Field>
-          <Field label="Logo URL" htmlFor="logoUrl" hint="Optional. A square PNG or SVG works best.">
-            <Input
-              id="logoUrl"
-              name="logoUrl"
-              defaultValue={school.logoUrl ?? ""}
-              placeholder="https://school.ac.ke/logo.png"
-              maxLength={300}
-            />
+          <Field label="School logo" htmlFor="logoFile" hint="Upload a PNG, JPEG, or WebP image up to 2 MB.">
+            <div className="flex items-center gap-3">
+              <LogoMark logoPath={school.logoPath} size={48} className="rounded border border-border bg-white" />
+              <Input id="logoFile" name="logoFile" type="file" accept="image/png,image/jpeg,image/webp" />
+            </div>
+            {school.logoPath ? (
+              <label className="mt-2 inline-flex items-center gap-2 text-xs text-muted">
+                <input type="checkbox" name="removeLogo" className="form-check-input m-0" />
+                Remove current logo
+              </label>
+            ) : null}
           </Field>
         </div>
       </fieldset>
