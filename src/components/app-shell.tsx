@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
+  BookOpenCheck,
   CalendarCheck2,
   CalendarDays,
   CalendarRange,
@@ -14,8 +15,11 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquareText,
+  Package,
   Search,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   ScrollText,
   Users,
@@ -34,7 +38,7 @@ interface NavItem {
   label: string;
   icon: LucideIcon;
   capability: Capability;
-  section: "Main" | "People" | "School";
+  section: "Main" | "People" | "Operations" | "School";
   module?: ModuleKey;
   exact?: boolean;
 }
@@ -47,6 +51,10 @@ const NAV: NavItem[] = [
   { href: "/finance", label: "Finance", icon: Wallet, capability: "finance.view", section: "Main", module: "FINANCE" },
   { href: "/timetable", label: "Timetable", icon: CalendarDays, capability: "timetable.view", section: "Main", module: "TIMETABLE" },
   { href: "/reports", label: "Reports", icon: FileBarChart, capability: "reports.view", section: "Main", module: "REPORTS" },
+  { href: "/discipline", label: "Discipline", icon: ShieldAlert, capability: "discipline.view", section: "Operations" },
+  { href: "/lesson-plans", label: "Lesson plans", icon: BookOpenCheck, capability: "lessonplans.view", section: "Operations" },
+  { href: "/inventory", label: "Inventory", icon: Package, capability: "inventory.view", section: "Operations" },
+  { href: "/communication", label: "Communication", icon: MessageSquareText, capability: "communication.view", section: "Operations" },
   { href: "/staff", label: "Staff", icon: GraduationCap, capability: "staff.view", section: "People" },
   { href: "/accounts", label: "Accounts", icon: ShieldCheck, capability: "accounts.manage", section: "People" },
   { href: "/terms", label: "Terms", icon: CalendarRange, capability: "terms.manage", section: "School" },
@@ -76,6 +84,7 @@ const SUBPAGE_LABELS: Record<string, string> = {
   "/reports/term-summary": "Term summary",
   "/settings/academic": "Academic structure",
   "/settings/modules": "Modules",
+  "/inventory": "Inventory item",
   "/account": "Account",
 };
 
@@ -196,7 +205,7 @@ export function AppShell({
       </div>
 
       <nav className="scroll-thin flex-1 overflow-y-auto px-2.5 py-4">
-        {(["Main", "People", "School"] as const).map((group) => {
+        {(["Main", "Operations", "People", "School"] as const).map((group) => {
           const items = nav.filter((item) => item.section === group);
           if (!items.length) return null;
           return (

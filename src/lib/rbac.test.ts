@@ -86,6 +86,21 @@ describe("RBAC role matrix", () => {
     expect(can("PRINCIPAL", "reports.results")).toBe(true);
     expect(can("PRINCIPAL", "reports.finance")).toBe(true);
   });
+
+  it("scopes discipline, lesson plans, inventory and communication by role", () => {
+    expect(can("PRINCIPAL", "discipline.manage")).toBe(true);
+    expect(can("DOS", "lessonplans.manage")).toBe(true);
+    expect(can("DOS", "inventory.view")).toBe(true);
+    expect(can("DOS", "inventory.manage")).toBe(false);
+    expect(can("BURSAR", "inventory.manage")).toBe(true);
+    expect(can("BURSAR", "communication.manage")).toBe(true);
+    expect(can("BURSAR", "discipline.view")).toBe(false);
+    expect(can("BURSAR", "lessonplans.view")).toBe(false);
+    expect(can("TEACHER", "discipline.manage")).toBe(true);
+    expect(can("TEACHER", "lessonplans.manage")).toBe(true);
+    expect(can("TEACHER", "communication.manage")).toBe(true);
+    expect(can("TEACHER", "inventory.view")).toBe(false);
+  });
 });
 
 describe("teacher scoping", () => {

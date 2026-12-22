@@ -156,6 +156,120 @@ const EXAMS = [
   { key: "end", id: "mock_exam_end", name: "Term 2 End-Term Exam", type: "End-Term", status: "PUBLISHED", markOffset: 9 },
 ];
 
+const DISCIPLINE_RECORDS = [
+  [2, "Latecoming", "MINOR", "Arrived 25 minutes after morning assembly without a note.", "Verbal warning and guardian notified by phone."],
+  [8, "Uniform & grooming", "MINOR", "Reported to class without the required school sweater.", "Advised to correct grooming; parent informed via SMS."],
+  [14, "Disruption in class", "MODERATE", "Repeatedly interrupted a Chemistry lesson after warnings.", "Break-time detention and written apology to the teacher."],
+  [20, "Bullying or harassment", "SERIOUS", "Physically intimidated a younger learner during games time.", "Guidance counselling session, guardian meeting and two-week probation."],
+  [26, "Property damage", "MODERATE", "Broke a laboratory beaker while handling equipment carelessly.", "Agreed to replace the beaker and completed a lab safety briefing."],
+  [32, "Latecoming", "MINOR", "Missed roll call at the start of the morning session.", "Verbal warning and attendance monitoring."],
+  [5, "Disruption in class", "MINOR", "Used a mobile phone during a Mathematics lesson.", "Phone confiscated for collection by guardian; warning issued."],
+  [11, "Other", "MODERATE", "Left school compound without permission during lunch break.", "Disciplinary committee review and guardian meeting scheduled."],
+];
+
+const LESSON_PLAN_TOPICS = [
+  "Linear equations and inequalities",
+  "Cell structure and organisation",
+  "Chemical bonding and structure",
+  "Newton's laws of motion",
+  "Comprehension and summary writing",
+  "Ufahamu na ufupisho",
+  "Map reading and interpretation",
+  "Demand and supply",
+  "Spreadsheet formulas and functions",
+  "Kenyan history: constitutional milestones",
+  "Trigonometric ratios",
+  "Ecology and conservation",
+];
+
+const INVENTORY_ITEMS = [
+  ["INV-001", "Form 4 Mathematics Learner Books", "Textbooks", 48, "copies", "Library Store", "GOOD", 850, "Esther Nyambura Kariuki", "Class set for Form 4 candidates."],
+  ["INV-002", "Student Double Desks", "Furniture", 80, "pcs", "Block A & B Classrooms", "GOOD", 6500, "Peter Ochieng Otieno", "Inspect hinges at the end of each term."],
+  ["INV-003", "Compound Microscopes", "Lab Equipment", 12, "pcs", "Biology Laboratory", "GOOD", 18500, "Samuel Kiprop Cheruiyot", "Stored in locked laboratory cabinets."],
+  ["INV-004", "Learner Chromebooks", "ICT Equipment", 20, "pcs", "ICT Laboratory", "NEW", 32000, "Brian Omondi Owino", "Charging trolley located in the ICT lab."],
+  ["INV-005", "Size 5 Footballs", "Sports Equipment", 18, "pcs", "Sports Store", "GOOD", 1800, "Daniel Barasa Wekesa", "Used for games lessons and school fixtures."],
+  ["INV-006", "A4 Printing Paper", "Stationery", 35, "reams", "Administration Store", "GOOD", 950, "Mary Njeri Kamau", "Monitor monthly consumption."],
+  ["INV-007", "Disinfectant 5L", "Cleaning Supplies", 14, "jerrycans", "Store Room B", "FAIR", 1200, "Lucy Achieng Odhiambo", "Reorder when stock falls below 10 units."],
+  ["INV-008", "Cooking Gas Cylinders 13kg", "Kitchen", 8, "cylinders", "School Kitchen", "GOOD", 3200, "Faith Chebet Rono", "Swap empty cylinders with supplier monthly."],
+  ["INV-009", "Kiswahili Fasihi Set Books", "Textbooks", 60, "copies", "Library", "GOOD", 620, "Esther Nyambura Kariuki", "Includes study guides for Form 3 and 4."],
+  ["INV-010", "Portable Projector", "ICT Equipment", 2, "pcs", "Block C Classroom", "POOR", 42000, "Joseph Mutua Nzioka", "Lamp replacement has been requested."],
+];
+
+const COMMUNICATIONS = [
+  {
+    id: "mock_comm_01",
+    audience: "ALL",
+    channel: "SMS",
+    classIndex: null,
+    studentIndex: null,
+    subject: "Term 2 closing date reminder",
+    body: "Dear parent/guardian, kindly note that Term 2 closes on Friday at 3:00 pm. Buses will depart at 3:30 pm. Thank you.",
+    status: "SENT",
+    recipientCount: STUDENTS.length,
+    daysAgo: 2,
+  },
+  {
+    id: "mock_comm_02",
+    audience: "ALL",
+    channel: "EMAIL",
+    classIndex: null,
+    studentIndex: null,
+    subject: "Term 2 mid-term examination timetable",
+    body: "The Term 2 mid-term examination timetable has been published. Please help your child prepare and ensure they report by 7:30 am each day.",
+    status: "SENT",
+    recipientCount: STUDENTS.length,
+    daysAgo: 5,
+  },
+  {
+    id: "mock_comm_03",
+    audience: "CLASS",
+    channel: "SMS",
+    classIndex: 0,
+    studentIndex: null,
+    subject: "Form 1 Blue parents meeting",
+    body: "A short parents meeting for Form 1 Blue will be held on Saturday at 10:00 am in the school hall. Your attendance is appreciated.",
+    status: "SENT",
+    recipientCount: 6,
+    daysAgo: 3,
+  },
+  {
+    id: "mock_comm_04",
+    audience: "STUDENT",
+    channel: "CALL",
+    classIndex: null,
+    studentIndex: 10,
+    subject: "Follow-up on school fees balance",
+    body: "Called guardian to discuss the outstanding Term 2 fee balance and agreed on a payment plan before the mid-term break.",
+    status: "SENT",
+    recipientCount: 1,
+    daysAgo: 1,
+  },
+  {
+    id: "mock_comm_05",
+    audience: "STUDENT",
+    channel: "SMS",
+    classIndex: null,
+    studentIndex: 8,
+    subject: "Attendance follow-up",
+    body: "We noted an absence from school. Please share the reason and ensure the learner catches up on missed lessons.",
+    status: "SENT",
+    recipientCount: 1,
+    daysAgo: 3,
+  },
+  {
+    id: "mock_comm_06",
+    audience: "CLASS",
+    channel: "IN_APP",
+    classIndex: 3,
+    studentIndex: null,
+    subject: "Form 2 Gold science fair preparation",
+    body: "Form 2 Gold learners should submit their science fair project topics by Friday. Parents are welcome to assist with materials.",
+    status: "DRAFT",
+    recipientCount: 6,
+    daysAgo: 0,
+  },
+];
+
 try {
   await q("BEGIN");
 
@@ -635,6 +749,166 @@ try {
     [studentIds],
   );
 
+  // Discipline records
+  for (let i = 0; i < DISCIPLINE_RECORDS.length; i += 1) {
+    const [studentIndex, category, severity, description, actionTaken] = DISCIPLINE_RECORDS[i];
+    const status = i < 3 || i === 5 ? "RESOLVED" : "OPEN";
+    await q(
+      `INSERT INTO "DisciplineRecord" (
+         id, "schoolId", "studentId", "incidentDate", category, severity, description,
+         "actionTaken", status, "reportedById", "resolvedAt", "createdAt", "updatedAt"
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+       ON CONFLICT (id) DO UPDATE SET
+         "studentId" = EXCLUDED."studentId",
+         "incidentDate" = EXCLUDED."incidentDate",
+         category = EXCLUDED.category,
+         severity = EXCLUDED.severity,
+         description = EXCLUDED.description,
+         "actionTaken" = EXCLUDED."actionTaken",
+         status = EXCLUDED.status,
+         "reportedById" = EXCLUDED."reportedById",
+         "resolvedAt" = EXCLUDED."resolvedAt",
+         "updatedAt" = EXCLUDED."updatedAt"`,
+      [
+        `mock_discipline_${String(i + 1).padStart(2, "0")}`,
+        school.id,
+        studentIds[studentIndex],
+        dateOnly(daysAgo(2 + i * 2)),
+        category,
+        severity,
+        description,
+        actionTaken,
+        status,
+        recorder?.id ?? null,
+        status === "RESOLVED" ? daysAgo(i) : null,
+        daysAgo(2 + i * 2),
+        daysAgo(i),
+      ],
+    );
+  }
+
+  // Lesson plans for the active term
+  const planStatuses = ["APPROVED", "SUBMITTED", "DRAFT"];
+  for (let i = 0; i < LESSON_PLAN_TOPICS.length; i += 1) {
+    const classIndex = i % classIds.length;
+    const subjectIndex = i % subjectIds.length;
+    const week = ((i * 2) % 6) + 1;
+    const subjectName = SUBJECTS[subjectIndex][1];
+    await q(
+      `INSERT INTO "LessonPlan" (
+         id, "schoolId", "termId", "classId", "subjectId", "teacherId", week, title,
+         objectives, activities, resources, status, "createdAt", "updatedAt"
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+       ON CONFLICT (id) DO UPDATE SET
+         "termId" = EXCLUDED."termId",
+         "classId" = EXCLUDED."classId",
+         "subjectId" = EXCLUDED."subjectId",
+         "teacherId" = EXCLUDED."teacherId",
+         week = EXCLUDED.week,
+         title = EXCLUDED.title,
+         objectives = EXCLUDED.objectives,
+         activities = EXCLUDED.activities,
+         resources = EXCLUDED.resources,
+         status = EXCLUDED.status,
+         "updatedAt" = EXCLUDED."updatedAt"`,
+      [
+        `mock_plan_${String(i + 1).padStart(2, "0")}`,
+        school.id,
+        term.id,
+        classIds[classIndex],
+        subjectIds[subjectIndex],
+        teacherIds[subjectIndex],
+        week,
+        LESSON_PLAN_TOPICS[i],
+        `By the end of the lesson, learners should explain and apply the key concepts of ${LESSON_PLAN_TOPICS[i].toLowerCase()} in ${subjectName}.`,
+        "Starter discussion, guided examples, pair/group practice, and a short consolidation exercise.",
+        "Approved course textbook, chalkboard, lesson notes and practice worksheets.",
+        planStatuses[i % planStatuses.length],
+        daysAgo(14 - i),
+        daysAgo(7 - (i % 5)),
+      ],
+    );
+  }
+
+  // Inventory and asset register
+  for (let i = 0; i < INVENTORY_ITEMS.length; i += 1) {
+    const [code, name, category, quantity, unit, location, condition, unitCost, custodian, notes] =
+      INVENTORY_ITEMS[i];
+    await q(
+      `INSERT INTO "InventoryItem" (
+         id, "schoolId", code, name, category, quantity, unit, location, condition,
+         "unitCost", custodian, notes, "lastCheckedAt", "createdAt", "updatedAt"
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+       ON CONFLICT (id) DO UPDATE SET
+         code = EXCLUDED.code,
+         name = EXCLUDED.name,
+         category = EXCLUDED.category,
+         quantity = EXCLUDED.quantity,
+         unit = EXCLUDED.unit,
+         location = EXCLUDED.location,
+         condition = EXCLUDED.condition,
+         "unitCost" = EXCLUDED."unitCost",
+         custodian = EXCLUDED.custodian,
+         notes = EXCLUDED.notes,
+         "lastCheckedAt" = EXCLUDED."lastCheckedAt",
+         "updatedAt" = EXCLUDED."updatedAt"`,
+      [
+        `mock_inventory_${String(i + 1).padStart(2, "0")}`,
+        school.id,
+        code,
+        name,
+        category,
+        quantity,
+        unit,
+        location,
+        condition,
+        unitCost,
+        custodian,
+        notes,
+        dateOnly(daysAgo(5 + i)),
+        daysAgo(60),
+        daysAgo(2 + (i % 4)),
+      ],
+    );
+  }
+
+  // Parent communication log
+  for (const comm of COMMUNICATIONS) {
+    const created = daysAgo(comm.daysAgo);
+    await q(
+      `INSERT INTO "ParentCommunication" (
+         id, "schoolId", "studentId", "classId", audience, channel, subject, body,
+         status, "recipientCount", "sentAt", "createdById", "createdAt"
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+       ON CONFLICT (id) DO UPDATE SET
+         "studentId" = EXCLUDED."studentId",
+         "classId" = EXCLUDED."classId",
+         audience = EXCLUDED.audience,
+         channel = EXCLUDED.channel,
+         subject = EXCLUDED.subject,
+         body = EXCLUDED.body,
+         status = EXCLUDED.status,
+         "recipientCount" = EXCLUDED."recipientCount",
+         "sentAt" = EXCLUDED."sentAt",
+         "createdById" = EXCLUDED."createdById"`,
+      [
+        comm.id,
+        school.id,
+        comm.studentIndex === null ? null : studentIds[comm.studentIndex],
+        comm.classIndex === null ? null : classIds[comm.classIndex],
+        comm.audience,
+        comm.channel,
+        comm.subject,
+        comm.body,
+        comm.status,
+        comm.recipientCount,
+        comm.status === "SENT" ? created : null,
+        recorder?.id ?? null,
+        created,
+      ],
+    );
+  }
+
   // One audit entry so the demo data is visible in the audit trail.
   await q(
     `INSERT INTO "AuditLog" (id, "schoolId", "actorId", "actorName", role, action, "entityType", "entityId", summary, outcome, "at")
@@ -646,7 +920,7 @@ try {
       recorder?.id ?? null,
       recorder?.name ?? "System seed",
       recorder?.role ?? null,
-      `Seeded demonstration data: 6 classes, ${SUBJECTS.length} subjects, ${TEACHERS.length} teachers, ${STUDENTS.length} learners, timetable, exams, fee structures, finances and attendance`,
+      `Seeded demonstration data: 6 classes, ${SUBJECTS.length} subjects, ${TEACHERS.length} teachers, ${STUDENTS.length} learners, timetable, exams, fee structures, finances, attendance, discipline, lesson plans, inventory and parent communication`,
       now,
     ],
   );
@@ -666,7 +940,11 @@ try {
        (SELECT COUNT(*) FROM "Charge" WHERE "schoolId" = $1 AND id LIKE 'mock_charge_%') AS charges,
        (SELECT COUNT(*) FROM "Payment" WHERE "schoolId" = $1 AND id LIKE 'mock_payment_%') AS payments,
        (SELECT COUNT(*) FROM "LedgerEntry" WHERE "schoolId" = $1 AND id LIKE 'mock_ledger_%') AS ledger_entries,
-       (SELECT COUNT(*) FROM "Attendance" WHERE "schoolId" = $1 AND id LIKE 'mock_att_%') AS attendance_records`,
+       (SELECT COUNT(*) FROM "Attendance" WHERE "schoolId" = $1 AND id LIKE 'mock_att_%') AS attendance_records,
+       (SELECT COUNT(*) FROM "DisciplineRecord" WHERE "schoolId" = $1 AND id LIKE 'mock_discipline_%') AS discipline_records,
+       (SELECT COUNT(*) FROM "LessonPlan" WHERE "schoolId" = $1 AND id LIKE 'mock_plan_%') AS lesson_plans,
+       (SELECT COUNT(*) FROM "InventoryItem" WHERE "schoolId" = $1 AND id LIKE 'mock_inventory_%') AS inventory_items,
+       (SELECT COUNT(*) FROM "ParentCommunication" WHERE "schoolId" = $1 AND id LIKE 'mock_comm_%') AS communications`,
     [school.id, SUBJECTS.map(([code]) => code), timetableId],
   );
   console.log("Mock data seeded for", school.name, `· term ${term.label} ${term.year} (timetable v${timetableVersion})`);
