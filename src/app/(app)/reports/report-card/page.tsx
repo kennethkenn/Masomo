@@ -6,7 +6,13 @@ import { getGradeBands, requireSchool } from "@/lib/data/school";
 import { db } from "@/lib/db";
 import { isScopedRole, requireModule } from "@/lib/rbac";
 import { gradeForScore } from "@/lib/domain/defaults";
-import { weightedSubjectScore } from "@/lib/domain/academic";
+import {
+  assessmentCategoryScores,
+  assessmentWeightKey,
+  weightedSubjectScore,
+  type AssessmentWeightConfig,
+  type WeightedMark,
+} from "@/lib/domain/academic";
 import {
   Alert,
   Badge,
@@ -36,8 +42,38 @@ interface MarkRow {
   subjectName: string;
   subjectCode: string;
   score: number | null;
+  maxMarks: number;
   absent: boolean;
   band: { label: string; name: string } | null;
+  assessmentScores?: Record<string, number | null>;
+}
+
+interface AssessmentCategory {
+  key: string;
+  label: string;
+}
+
+function compactCategoryLabel(category: AssessmentCategory) {
+  const labels: Record<string, string> = {
+    CAT: "CAT",
+    MID_TERM: "Mid",
+    END_TERM: "End",
+    MOCK: "Mock",
+  };
+  return labels[category.key] ?? category.label;
+}
+
+function categoryScores(
+  marks: WeightedMark[],
+  weights: AssessmentWeightConfig[],
+  categories: AssessmentCategory[],
+) {
+  const scoreByCategory = new Map(
+    assessmentCategoryScores(marks, weights).map(({ key, score }) => [key, score]),
+  );
+  return Object.fromEntries(
+    categories.map(({ key }) => [key, scoreByCategory.get(key) ?? null]),
+  );
 }
 
 function buildMarks(marks: any[], bands: any[]): MarkRow[] {
@@ -50,6 +86,7 @@ function buildMarks(marks: any[], bands: any[]): MarkRow[] {
       subjectName: mark.subject.name,
       subjectCode: mark.subject.code,
       score: mark.score,
+      maxMarks: mark.exam.maxMarks,
       absent: mark.absent,
       band,
     };
@@ -65,7 +102,9 @@ export default async function ReportCardPage({
   const school = await requireSchool();
   if (!requireModule(school.modules, "REPORTS")) redirect("/forbidden");
   const params = await searchParams;
-  const examId = one(params.exam);
+  const examSelection = one(params.exam);
+  const isCombined = examSelection === "combined";
+  const examId = isCombined ? "" : examSelection;
   const scope = (one(params.scope) as Scope) || "all-students";
   const selectedClassId = one(params.class);
   const selectedSubjectId = one(params.subject);
@@ -143,6 +182,7 @@ export default async function ReportCardPage({
     );
   }
 
+  const activeTermId = activeTerm.id;
   const termLabel = `${activeTerm.label} ${activeTerm.year}`;
   const examInclude = { term: { select: { label: true, year: true } } } as const;
   const targetExam = examId
@@ -160,12 +200,14 @@ export default async function ReportCardPage({
   const termExams = await db.exam.findMany({
     where: { schoolId: school.id, termId: activeTerm.id, status: "PUBLISHED" },
     orderBy: { createdAt: "desc" },
-    select: { id: true, name: true, maxMarks: true },
+    select: { id: true, name: true, maxMarks: true, type: true },
   });
   const examOptions =
     targetExam && !termExams.some((exam) => exam.id === targetExam.id)
       ? [{ id: targetExam.id, name: targetExam.name, maxMarks: targetExam.maxMarks }, ...termExams]
       : termExams;
+  const reportLabel = isCombined ? "Combined results" : targetExam?.name ?? "";
+  const resultMaxMarks = isCombined ? 100 : targetExam?.maxMarks ?? 100;
 
   const weightConfigs = assessmentWeights.length
     ? assessmentWeights.map((item) => ({ key: item.key, weight: item.weight }))
@@ -175,7 +217,19 @@ export default async function ReportCardPage({
       { key: "END_TERM", weight: 60 },
       { key: "MOCK", weight: 0 },
     ];
-
+  const examCategories = new Set<string>(termExams.map((exam) => assessmentWeightKey(exam.type)));
+  const categoryFallbackLabels: Record<string, string> = {
+    CAT: "CAT",
+    MID_TERM: "Mid-Term",
+    END_TERM: "End-Term",
+    MOCK: "Mock",
+  };
+  const combinedCategories = weightConfigs
+    .filter((item) => item.weight > 0 && examCategories.has(item.key))
+    .map((item) => ({
+      key: item.key,
+      label: assessmentWeights.find((weight) => weight.key === item.key)?.label ?? categoryFallbackLabels[item.key] ?? item.key,
+    }));
   const SCOPE_OPTIONS: { value: Scope; label: string; hint: string }[] = [
     { value: "all-students", label: "All students", hint: "One report card per learner, every subject" },
     { value: "by-class", label: "By class", hint: "Pick a class; one report card per learner" },
@@ -221,25 +275,53 @@ export default async function ReportCardPage({
 
     const rows = students.map((student) => {
       const targetMarks = student.marks.filter((mark) => mark.exam.id === targetExam.id);
-      const marks = buildMarks(targetMarks, bands);
+      const marks = isCombined
+        ? [...new Map(student.marks.map((mark) => [mark.subjectId, mark])).values()]
+          .map((sample) => {
+            const subjectMarks = student.marks.filter((mark) => mark.subjectId === sample.subjectId);
+            const weightedMarks = subjectMarks.map((mark) => ({
+              score: mark.score,
+              absent: mark.absent,
+              maxMarks: mark.exam.maxMarks,
+              examType: mark.exam.type,
+            }));
+            const score = weightedSubjectScore(weightedMarks, weightConfigs);
+            const band = score != null ? gradeForScore(score, bands) : null;
+            return {
+              id: sample.subjectId,
+              subjectId: sample.subjectId,
+              subjectName: sample.subject.name,
+              subjectCode: sample.subject.code,
+              score,
+              maxMarks: 100,
+              absent: score == null && subjectMarks.length > 0 && subjectMarks.every((mark) => mark.absent),
+              band,
+              assessmentScores: categoryScores(weightedMarks, weightConfigs, combinedCategories),
+            };
+          })
+        : buildMarks(targetMarks, bands);
 
       const subjectMap = new Map<string, typeof student.marks>();
-      for (const mark of student.marks) {
+      for (const mark of isCombined ? student.marks : targetMarks) {
         const subjectMarks = subjectMap.get(mark.subjectId) ?? [];
         subjectMarks.push(mark);
         subjectMap.set(mark.subjectId, subjectMarks);
       }
 
       const subjectScores = [...subjectMap.values()].map((subjectMarks) =>
-        weightedSubjectScore(
-          subjectMarks.map((mark) => ({
-            score: mark.score,
-            absent: mark.absent,
-            maxMarks: mark.exam.maxMarks,
-            examType: mark.exam.type,
-          })),
-          weightConfigs,
-        ),
+        isCombined
+          ? weightedSubjectScore(
+            subjectMarks.map((mark) => ({
+              score: mark.score,
+              absent: mark.absent,
+              maxMarks: mark.exam.maxMarks,
+              examType: mark.exam.type,
+            })),
+            weightConfigs,
+          )
+          : subjectMarks[0]?.score != null && !subjectMarks[0].absent && subjectMarks[0].exam.maxMarks > 0
+            ? (subjectMarks[0].score / subjectMarks[0].exam.maxMarks) * 100
+            : null,
       ).filter((score): score is number => score != null);
 
       const total = subjectScores.reduce((sum, score) => sum + score, 0);
@@ -287,6 +369,7 @@ export default async function ReportCardPage({
     absent: boolean;
     band: { label: string; name: string } | null;
     rank: number | null;
+    assessmentScores?: Record<string, number | null>;
   }
   interface SubjectSelection {
     class: any;
@@ -307,18 +390,47 @@ export default async function ReportCardPage({
     });
     const marks = await db.mark.findMany({
       where: {
-        examId: targetExam.id,
+        ...(isCombined
+          ? { exam: { termId: activeTermId, status: "PUBLISHED" } }
+          : { examId: targetExam.id }),
         subjectId: selSubject.id,
         studentId: { in: studentsInClass.map((s) => s.id) },
       },
+      include: { exam: { select: { type: true, maxMarks: true } } },
     });
-    const markByStudent = new Map<string, any>();
-    for (const m of marks) markByStudent.set(m.studentId, m);
+    const marksByStudent = new Map<string, any[]>();
+    for (const mark of marks) {
+      const studentMarks = marksByStudent.get(mark.studentId) ?? [];
+      studentMarks.push(mark);
+      marksByStudent.set(mark.studentId, studentMarks);
+    }
 
     const rows: SubjectRow[] = studentsInClass.map((student) => {
-      const m = markByStudent.get(student.id) ?? {};
-      const band = !m.absent && m.score != null ? gradeForScore(m.score, bands) : null;
-      return { student, score: m.score, absent: m.absent, band, rank: null };
+      const studentMarks = marksByStudent.get(student.id) ?? [];
+      const selectedMark = studentMarks.find((mark) => mark.examId === targetExam.id);
+      const weightedMarks = studentMarks.map((mark) => ({
+        score: mark.score,
+        absent: mark.absent,
+        maxMarks: mark.exam.maxMarks,
+        examType: mark.exam.type,
+      }));
+      const score = isCombined
+        ? weightedSubjectScore(weightedMarks, weightConfigs)
+        : selectedMark?.score ?? null;
+      const absent = isCombined
+        ? score == null && studentMarks.length > 0 && studentMarks.every((mark) => mark.absent)
+        : selectedMark?.absent ?? false;
+      const band = !absent && score != null ? gradeForScore(score, bands) : null;
+      return {
+        student,
+        score,
+        absent,
+        band,
+        rank: null,
+        assessmentScores: isCombined
+          ? categoryScores(weightedMarks, weightConfigs, combinedCategories)
+          : undefined,
+      };
     });
     const scored = rows.filter((r) => r.score != null && !r.absent);
     const average =
@@ -373,7 +485,7 @@ export default async function ReportCardPage({
           title="Report cards"
           description={
             targetExam
-              ? `${termLabel} · ${targetExam.name}`
+              ? `${termLabel} · ${reportLabel}`
               : termLabel
           }
           actions={
@@ -417,8 +529,9 @@ export default async function ReportCardPage({
                   name="exam"
                   aria-label="Exam"
                   className="w-auto min-w-44"
-                  defaultValue={targetExam.id}
+                  defaultValue={isCombined ? "combined" : targetExam.id}
                 >
+                  <option value="combined">Combined (weighted)</option>
                   {examOptions.map((exam) => (
                     <option key={exam.id} value={exam.id}>{exam.name}</option>
                   ))}
@@ -489,7 +602,7 @@ export default async function ReportCardPage({
                             {subjectSelection.class.name} · {subjectSelection.subject.name}
                           </h2>
                           <p className="mt-0.5 text-xs text-muted">
-                            {termLabel} · {targetExam.name} · {subjectSelection.stats.assessed} learner{subjectSelection.stats.assessed === 1 ? "" : "s"} assessed
+                            {termLabel} · {reportLabel} · {subjectSelection.stats.assessed} learner{subjectSelection.stats.assessed === 1 ? "" : "s"} assessed
                           </p>
                         </div>
                         <TableShell>
@@ -498,8 +611,17 @@ export default async function ReportCardPage({
                               <tr>
                                 <Th>Learner</Th>
                                 <Th className="text-right">Adm No</Th>
-                                <Th className="text-right">Score</Th>
-                                <Th>Grade</Th>
+                                {isCombined ? (
+                                  <>
+                                    {combinedCategories.map((category) => <Th key={category.key} className="text-right">{category.label}</Th>)}
+                                    <Th className="text-right">Weighted</Th>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Th className="text-right">Score</Th>
+                                    <Th>Grade</Th>
+                                  </>
+                                )}
                                 <Th className="text-right">Rank</Th>
                               </tr>
                             </thead>
@@ -521,20 +643,35 @@ export default async function ReportCardPage({
                                         {student.admNo}
                                       </span>
                                     </Td>
-                                    <Td className="text-right">
-                                      <span className="tabular text-[13px]">
-                                        {absent ? "Absent" : score != null ? `${score} / ${targetExam.maxMarks}` : "—"}
-                                      </span>
-                                    </Td>
-                                    <Td>
-                                      {band ? (
-                                        <span className="rounded bg-canvas px-1.5 py-0.5 text-[11px] font-semibold text-muted">
-                                          {band.label}
-                                        </span>
-                                      ) : (
-                                        <span className="text-xs text-muted">—</span>
-                                      )}
-                                    </Td>
+                                    {isCombined ? (
+                                      <>
+                                        {combinedCategories.map((category) => (
+                                          <Td key={category.key} className="tabular text-right">
+                                            {row.assessmentScores?.[category.key]?.toFixed(1) ?? "—"}
+                                          </Td>
+                                        ))}
+                                        <Td className="tabular text-right font-semibold">
+                                          {score?.toFixed(1) ?? "—"}
+                                        </Td>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Td className="text-right">
+                                          <span className="tabular text-[13px]">
+                                            {absent ? "Absent" : score != null ? `${score} / ${resultMaxMarks}` : "—"}
+                                          </span>
+                                        </Td>
+                                        <Td>
+                                          {band ? (
+                                            <span className="rounded bg-canvas px-1.5 py-0.5 text-[11px] font-semibold text-muted">
+                                              {band.label}
+                                            </span>
+                                          ) : (
+                                            <span className="text-xs text-muted">—</span>
+                                          )}
+                                        </Td>
+                                      </>
+                                    )}
                                     <Td className="text-right">
                                       <span className="tabular text-[13px] text-muted">
                                         {row.rank != null ? row.rank : "—"}
@@ -551,7 +688,7 @@ export default async function ReportCardPage({
                             ["Learners", String(subjectSelection.students.length)],
                             ["Assessed", String(subjectSelection.stats.assessed)],
                             [
-                              "Average",
+                              isCombined ? "Weighted average" : "Average",
                               subjectSelection.stats.average != null
                                 ? subjectSelection.stats.average.toFixed(1)
                                 : "—",
@@ -559,7 +696,9 @@ export default async function ReportCardPage({
                             [
                               "Highest",
                               subjectSelection.stats.high != null
-                                ? `${subjectSelection.stats.high} / ${targetExam.maxMarks}`
+                                ? isCombined
+                                  ? subjectSelection.stats.high.toFixed(1)
+                                  : `${subjectSelection.stats.high} / ${resultMaxMarks}`
                                 : "—",
                             ],
                           ].map(([label, value]) => (
@@ -599,33 +738,68 @@ export default async function ReportCardPage({
                           </div>
                           <Badge tone="neutral">{student.class?.name ?? "—"}</Badge>
                         </div>
-                        <div className="space-y-2 text-xs">
-                          {marks.length ? (
-                            marks.map((mark) => (
-                              <div key={mark.id} className="flex items-center justify-between gap-3">
-                                <span className="min-w-0 truncate text-muted">
-                                  {mark.subjectName}
-                                </span>
-                                <span className="flex shrink-0 items-center gap-1.5">
-                                  <span className="tabular font-medium text-ink">
-                                    {mark.absent
-                                      ? "Absent"
-                                      : mark.score != null
-                                        ? `${mark.score}/${targetExam.maxMarks}`
-                                        : "—"}
-                                  </span>
-                                  {mark.band ? (
-                                    <span className="rounded bg-canvas px-1.5 py-0.5 text-[11px] font-semibold text-muted">
-                                      {mark.band.label}
-                                    </span>
-                                  ) : null}
-                                </span>
-                              </div>
-                            ))
+                        {isCombined ? (
+                          marks.length ? (
+                            <div className="overflow-x-auto">
+                              <table className="w-full min-w-[25rem] text-left text-xs">
+                                <thead>
+                                  <tr className="border-b border-line">
+                                    <th className="pb-2 font-medium text-muted">Subject</th>
+                                    {combinedCategories.map((category) => (
+                                      <th key={category.key} className="pb-2 text-right font-medium text-muted" title={category.label}>
+                                        {compactCategoryLabel(category)}
+                                      </th>
+                                    ))}
+                                    <th className="pb-2 text-right font-medium text-muted" title="Weighted result">Weighted</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {marks.map((mark) => (
+                                    <tr key={mark.id} className="border-b border-line/60 last:border-0">
+                                      <td className="py-2 pr-2 text-muted">{mark.subjectName}</td>
+                                      {combinedCategories.map((category) => (
+                                        <td key={category.key} className="tabular py-2 pl-2 text-right">
+                                          {mark.assessmentScores?.[category.key]?.toFixed(1) ?? "—"}
+                                        </td>
+                                      ))}
+                                      <td className="tabular py-2 pl-2 text-right font-semibold text-brand">
+                                        {mark.score?.toFixed(1) ?? "—"}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
                           ) : (
                             <p className="text-xs text-muted">No marks recorded.</p>
-                          )}
-                        </div>
+                          )
+                        ) : (
+                          <div className="space-y-2 text-xs">
+                            {marks.length ? (
+                              marks.map((mark) => (
+                                <div key={mark.id} className="flex items-center justify-between gap-3">
+                                  <span className="min-w-0 truncate text-muted">{mark.subjectName}</span>
+                                  <span className="flex shrink-0 items-center gap-1.5">
+                                    <span className="tabular font-medium text-ink">
+                                      {mark.absent
+                                        ? "Absent"
+                                        : mark.score != null
+                                          ? `${mark.score.toFixed(1)}/${mark.maxMarks}`
+                                          : "—"}
+                                    </span>
+                                    {mark.band ? (
+                                      <span className="rounded bg-canvas px-1.5 py-0.5 text-[11px] font-semibold text-muted">
+                                        {mark.band.label}
+                                      </span>
+                                    ) : null}
+                                  </span>
+                                </div>
+                              ))
+                            ) : (
+                              <p className="text-xs text-muted">No marks recorded.</p>
+                            )}
+                          </div>
+                        )}
                         {mean != null ? (
                           <div className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3">
                             <div>
@@ -677,7 +851,10 @@ export default async function ReportCardPage({
                   <ClassSubjectSheet
                     school={school}
                     termLabel={termLabel}
-                    targetExam={targetExam}
+                    reportLabel={reportLabel}
+                    resultMaxMarks={resultMaxMarks}
+                    isCombined={isCombined}
+                    combinedCategories={combinedCategories}
                     class={selection.class}
                     subject={selection.subject}
                     bands={bands}
@@ -692,7 +869,10 @@ export default async function ReportCardPage({
                   <ClassSubjectSheet
                     school={school}
                     termLabel={termLabel}
-                    targetExam={targetExam}
+                    reportLabel={reportLabel}
+                    resultMaxMarks={resultMaxMarks}
+                    isCombined={isCombined}
+                    combinedCategories={combinedCategories}
                     class={subjectSelection.class}
                     subject={subjectSelection.subject}
                     bands={bands}
@@ -710,7 +890,9 @@ export default async function ReportCardPage({
                     <LearnerSheet
                       school={school}
                       termLabel={termLabel}
-                      targetExam={targetExam}
+                      reportLabel={reportLabel}
+                      isCombined={isCombined}
+                      combinedCategories={combinedCategories}
                       student={student}
                       marks={marks}
                       validCount={validCount}
@@ -735,7 +917,9 @@ export default async function ReportCardPage({
 function LearnerSheet({
   school,
   termLabel,
-  targetExam,
+  reportLabel,
+  isCombined,
+  combinedCategories,
   student,
   marks,
   validCount,
@@ -748,7 +932,9 @@ function LearnerSheet({
 }: {
   school: any;
   termLabel: string;
-  targetExam: any;
+  reportLabel: string;
+  isCombined: boolean;
+  combinedCategories: AssessmentCategory[];
   student: any;
   marks: any[];
   validCount: number;
@@ -767,11 +953,11 @@ function LearnerSheet({
     <ReportSheet key={student.id}>
       <ReportHeader
         school={school}
-        title="Learner report card"
-        subtitle={`${termLabel} · ${targetExam.name}`}
+        title={reportLabel === "Combined results" ? "Combined learner report card" : "Learner report card"}
+        subtitle={`${termLabel} · ${reportLabel}`}
         details={[
           { label: "Term", value: termLabel },
-          { label: "Exam", value: targetExam.name },
+          { label: "Assessment", value: reportLabel },
           { label: "Class", value: student.class?.name ?? "Unassigned" },
         ]}
       />
@@ -802,9 +988,18 @@ function LearnerSheet({
             <tr>
               <th>Subject</th>
               <th>Code</th>
-              <th className="num">Score</th>
-              <th>Grade</th>
-              <th>Descriptor</th>
+              {isCombined ? (
+                <>
+                  {combinedCategories.map((category) => <th key={category.key} className="num">{category.label}</th>)}
+                  <th className="num">Weighted</th>
+                </>
+              ) : (
+                <>
+                  <th className="num">Score</th>
+                  <th>Grade</th>
+                </>
+              )}
+              {!isCombined ? <th>Descriptor</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -815,17 +1010,30 @@ function LearnerSheet({
                 <tr key={mark.id}>
                   <td>{mark.subjectName}</td>
                   <td>{mark.subjectCode}</td>
-                  <td className="num">
-                    {mark.absent
-                      ? "Absent"
-                      : mark.score != null
-                        ? `${mark.score} / ${targetExam.maxMarks}`
-                        : "—"}
-                  </td>
-                  <td>{band?.label ?? "—"}</td>
-                  <td>
-                    {band?.name ?? (mark.absent ? "Absent" : "Not graded")}
-                  </td>
+                  {isCombined ? (
+                    <>
+                      {combinedCategories.map((category) => (
+                        <td key={category.key} className="num">
+                          {mark.assessmentScores?.[category.key]?.toFixed(1) ?? "—"}
+                        </td>
+                      ))}
+                      <td className="num font-semibold">{mark.score?.toFixed(1) ?? "—"}</td>
+                    </>
+                  ) : (
+                    <>
+                      <td className="num">
+                        {mark.absent
+                          ? "Absent"
+                          : mark.score != null
+                            ? `${mark.score.toFixed(1)} / ${mark.maxMarks}`
+                            : "—"}
+                      </td>
+                      <td>{band?.label ?? "—"}</td>
+                    </>
+                  )}
+                  {!isCombined ? (
+                    <td>{band?.name ?? (mark.absent ? "Absent" : "Not graded")}</td>
+                  ) : null}
                 </tr>
               );
             })}
@@ -843,14 +1051,16 @@ function LearnerSheet({
             hint: validCount ? `${validCount} subjects` : undefined,
           },
           {
-            label: "Mean score",
+            label: isCombined ? "Weighted mean" : "Mean score",
             value: mean != null ? mean.toFixed(1) : "—",
           },
-          {
-            label: "Overall grade",
-            value: overallBand?.label ?? "—",
-            hint: overallBand?.name,
-          },
+          ...(!isCombined
+            ? [{
+              label: "Overall grade",
+              value: overallBand?.label ?? "—",
+              hint: overallBand?.name,
+            }]
+            : []),
           {
             label: "Class rank",
             value: classRank != null ? `${classRank} of ${classSize}` : "—",
@@ -872,7 +1082,10 @@ function LearnerSheet({
 function ClassSubjectSheet({
   school,
   termLabel,
-  targetExam,
+  reportLabel,
+  resultMaxMarks,
+  isCombined,
+  combinedCategories,
   class: klass,
   subject,
   bands,
@@ -881,7 +1094,10 @@ function ClassSubjectSheet({
 }: {
   school: any;
   termLabel: string;
-  targetExam: any;
+  reportLabel: string;
+  resultMaxMarks: number;
+  isCombined: boolean;
+  combinedCategories: AssessmentCategory[];
   class: any;
   subject: any;
   bands: any[];
@@ -893,10 +1109,10 @@ function ClassSubjectSheet({
       <ReportHeader
         school={school}
         title="Class subject report"
-        subtitle={`${termLabel} · ${targetExam.name}`}
+        subtitle={`${termLabel} · ${reportLabel}`}
         details={[
           { label: "Term", value: termLabel },
-          { label: "Exam", value: targetExam.name },
+          { label: "Assessment", value: reportLabel },
           { label: "Class", value: klass.name },
           { label: "Subject", value: `${subject.name} (${subject.code})` },
         ]}
@@ -912,8 +1128,17 @@ function ClassSubjectSheet({
             <tr>
               <th>Learner</th>
               <th className="num">Adm No</th>
-              <th className="num">Score</th>
-              <th>Grade</th>
+              {isCombined ? (
+                <>
+                  {combinedCategories.map((category) => <th key={category.key} className="num">{category.label}</th>)}
+                  <th className="num">Weighted</th>
+                </>
+              ) : (
+                <>
+                  <th className="num">Score</th>
+                  <th>Grade</th>
+                </>
+              )}
               <th className="num">Rank</th>
             </tr>
           </thead>
@@ -933,10 +1158,23 @@ function ClassSubjectSheet({
                       {student.student.admNo}
                     </span>
                   </td>
-                  <td className="num">
-                    {absent ? "Absent" : score != null ? `${score} / ${targetExam.maxMarks}` : "—"}
-                  </td>
-                  <td>{band?.label ?? "—"}</td>
+                  {isCombined ? (
+                    <>
+                      {combinedCategories.map((category) => (
+                        <td key={category.key} className="num">
+                          {student.assessmentScores?.[category.key]?.toFixed(1) ?? "—"}
+                        </td>
+                      ))}
+                      <td className="num font-semibold">{student.score?.toFixed(1) ?? "—"}</td>
+                    </>
+                  ) : (
+                    <>
+                      <td className="num">
+                        {absent ? "Absent" : score != null ? `${score.toFixed(1)} / ${resultMaxMarks}` : "—"}
+                      </td>
+                      <td>{band?.label ?? "—"}</td>
+                    </>
+                  )}
                   <td className="num">
                     {student.rank != null ? student.rank : "—"}
                   </td>
