@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Package } from "lucide-react";
 import { requireCapability } from "@/lib/auth/guard";
 import { requireSchool } from "@/lib/data/school";
 import { db } from "@/lib/db";
-import { can } from "@/lib/rbac";
+import { can, requireModule } from "@/lib/rbac";
 import { formatDate, formatKES, dateInputValue } from "@/lib/domain/format";
 import { todayInNairobi } from "@/lib/domain/attendance";
 import {
@@ -43,6 +44,7 @@ export default async function InventoryPage({
 }) {
   const user = await requireCapability("inventory.view");
   const school = await requireSchool();
+  if (!requireModule(school.modules, "INVENTORY")) redirect("/forbidden");
   const params = await searchParams;
   const canManage = can(user.role, "inventory.manage");
 

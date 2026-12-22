@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { requireCapability } from "@/lib/auth/guard";
 import { requireSchool } from "@/lib/data/school";
 import { logAudit } from "@/lib/actions/audit";
+import { requireModule } from "@/lib/rbac";
 import { INVENTORY_CONDITIONS } from "@/lib/domain/operations";
 
 export interface InventoryFormState {
@@ -47,6 +48,9 @@ export async function createInventoryItem(
 ): Promise<InventoryFormState> {
   const user = await requireCapability("inventory.manage");
   const school = await requireSchool();
+  if (!requireModule(school.modules, "INVENTORY")) {
+    return { error: "The Inventory module is disabled." };
+  }
 
   const parsed = itemSchema.safeParse({
     code: formData.get("code"),
@@ -119,6 +123,9 @@ export async function updateInventoryItem(
 ): Promise<InventoryFormState> {
   const user = await requireCapability("inventory.manage");
   const school = await requireSchool();
+  if (!requireModule(school.modules, "INVENTORY")) {
+    return { error: "The Inventory module is disabled." };
+  }
   const id = String(formData.get("id") || "").trim();
 
   const existing = await db.inventoryItem.findFirst({
@@ -193,6 +200,7 @@ export async function updateInventoryItem(
 export async function deleteInventoryItem(formData: FormData) {
   const user = await requireCapability("inventory.manage");
   const school = await requireSchool();
+  if (!requireModule(school.modules, "INVENTORY")) redirect("/forbidden");
   const id = String(formData.get("id") || "").trim();
 
   const item = await db.inventoryItem.findFirst({

@@ -1,6 +1,14 @@
 export type Role = "PRINCIPAL" | "DOS" | "BURSAR" | "TEACHER";
 
-export type ModuleKey = "TIMETABLE" | "EXAMS" | "FINANCE" | "REPORTS";
+export type ModuleKey =
+  | "TIMETABLE"
+  | "EXAMS"
+  | "FINANCE"
+  | "REPORTS"
+  | "DISCIPLINE"
+  | "LESSON_PLANS"
+  | "INVENTORY"
+  | "COMMUNICATION";
 
 export type Capability =
   | "dashboard.view"

@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Package } from "lucide-react";
 import { requireCapability } from "@/lib/auth/guard";
 import { requireSchool } from "@/lib/data/school";
 import { db } from "@/lib/db";
-import { can } from "@/lib/rbac";
+import { can, requireModule } from "@/lib/rbac";
 import { formatDate, formatDateTime, formatKES, dateInputValue } from "@/lib/domain/format";
 import {
   INVENTORY_CONDITION_LABELS,
@@ -33,6 +33,7 @@ export default async function InventoryItemPage({
 }) {
   const user = await requireCapability("inventory.view");
   const school = await requireSchool();
+  if (!requireModule(school.modules, "INVENTORY")) redirect("/forbidden");
   const { id } = await params;
   const query = await searchParams;
   const canManage = can(user.role, "inventory.manage");

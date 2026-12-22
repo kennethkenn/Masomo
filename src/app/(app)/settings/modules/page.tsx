@@ -1,8 +1,12 @@
 import {
+  BookOpenCheck,
   CalendarDays,
   ClipboardCheck,
   FileBarChart,
+  MessageSquareText,
+  Package,
   Save,
+  ShieldAlert,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -39,9 +43,38 @@ const MODULE_COPY: Record<
     description: "Report cards, rankings and fee statements.",
     icon: FileBarChart,
   },
+  DISCIPLINE: {
+    title: "Discipline",
+    description: "Conduct incidents, severity and follow-up actions.",
+    icon: ShieldAlert,
+  },
+  LESSON_PLANS: {
+    title: "Lesson plans",
+    description: "Schemes of work and lesson plan approvals.",
+    icon: BookOpenCheck,
+  },
+  INVENTORY: {
+    title: "Inventory & assets",
+    description: "Equipment, stock levels and the asset register.",
+    icon: Package,
+  },
+  COMMUNICATION: {
+    title: "Parent communication",
+    description: "Messages, calls and notices shared with guardians.",
+    icon: MessageSquareText,
+  },
 };
 
-const ORDER: ModuleKey[] = ["TIMETABLE", "EXAMS", "FINANCE", "REPORTS"];
+const ORDER: ModuleKey[] = [
+  "TIMETABLE",
+  "EXAMS",
+  "FINANCE",
+  "REPORTS",
+  "DISCIPLINE",
+  "LESSON_PLANS",
+  "INVENTORY",
+  "COMMUNICATION",
+];
 
 export default async function ModulesPage({ searchParams }: { searchParams: SearchParams }) {
   await requireCapability("settings.manage");

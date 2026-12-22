@@ -1,8 +1,9 @@
+import { redirect } from "next/navigation";
 import { BookOpen } from "lucide-react";
 import { requireCapability } from "@/lib/auth/guard";
 import { requireSchool } from "@/lib/data/school";
 import { db } from "@/lib/db";
-import { can, isScopedRole, ROLE_LABELS, teacherScope } from "@/lib/rbac";
+import { can, isScopedRole, requireModule, ROLE_LABELS, teacherScope } from "@/lib/rbac";
 import {
   LESSON_PLAN_STATUS_LABELS,
   LESSON_PLAN_STATUS_TONES,
@@ -39,6 +40,7 @@ export default async function LessonPlansPage({
 }) {
   const user = await requireCapability("lessonplans.view");
   const school = await requireSchool();
+  if (!requireModule(school.modules, "LESSON_PLANS")) redirect("/forbidden");
   const params = await searchParams;
   const canManage = can(user.role, "lessonplans.manage");
   const scoped = isScopedRole(user.role);

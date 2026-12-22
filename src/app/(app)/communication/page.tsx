@@ -1,8 +1,9 @@
+import { redirect } from "next/navigation";
 import { MessageSquare } from "lucide-react";
 import { requireCapability } from "@/lib/auth/guard";
 import { requireSchool } from "@/lib/data/school";
 import { db } from "@/lib/db";
-import { can, isScopedRole, teacherScope } from "@/lib/rbac";
+import { can, isScopedRole, requireModule, teacherScope } from "@/lib/rbac";
 import { formatDateTime } from "@/lib/domain/format";
 import {
   COMMUNICATION_AUDIENCE_LABELS,
@@ -45,6 +46,7 @@ export default async function CommunicationPage({
 }) {
   const user = await requireCapability("communication.view");
   const school = await requireSchool();
+  if (!requireModule(school.modules, "COMMUNICATION")) redirect("/forbidden");
   const params = await searchParams;
   const canManage = can(user.role, "communication.manage");
   const scoped = isScopedRole(user.role);

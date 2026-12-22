@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { requireCapability } from "@/lib/auth/guard";
 import { requireSchool } from "@/lib/data/school";
 import { logAudit } from "@/lib/actions/audit";
-import { isScopedRole, teacherScope, type Role } from "@/lib/rbac";
+import { isScopedRole, requireModule, teacherScope, type Role } from "@/lib/rbac";
 import { LESSON_PLAN_STATUSES, type LessonPlanStatusValue } from "@/lib/domain/operations";
 
 export interface LessonPlanFormState {
@@ -48,6 +48,9 @@ export async function createLessonPlan(
 ): Promise<LessonPlanFormState> {
   const user = await requireCapability("lessonplans.manage");
   const school = await requireSchool();
+  if (!requireModule(school.modules, "LESSON_PLANS")) {
+    return { error: "The Lesson plans module is disabled." };
+  }
 
   const parsed = planSchema.safeParse({
     termId: formData.get("termId"),
@@ -142,6 +145,7 @@ export async function createLessonPlan(
 async function planForAction(formData: FormData) {
   const user = await requireCapability("lessonplans.manage");
   const school = await requireSchool();
+  if (!requireModule(school.modules, "LESSON_PLANS")) redirect("/forbidden");
   const id = String(formData.get("id") || "").trim();
   const plan = await db.lessonPlan.findFirst({
     where: { id, schoolId: school.id },

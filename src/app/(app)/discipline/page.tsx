@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
 import { requireCapability } from "@/lib/auth/guard";
 import { requireSchool } from "@/lib/data/school";
 import { db } from "@/lib/db";
-import { can, isScopedRole, teacherScope } from "@/lib/rbac";
+import { can, isScopedRole, requireModule, teacherScope } from "@/lib/rbac";
 import { formatDate, formatDateTime } from "@/lib/domain/format";
 import { todayInNairobi } from "@/lib/domain/attendance";
 import {
@@ -49,6 +50,7 @@ export default async function DisciplinePage({
 }) {
   const user = await requireCapability("discipline.view");
   const school = await requireSchool();
+  if (!requireModule(school.modules, "DISCIPLINE")) redirect("/forbidden");
   const params = await searchParams;
   const canManage = can(user.role, "discipline.manage");
   const scoped = isScopedRole(user.role);

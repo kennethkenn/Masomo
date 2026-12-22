@@ -141,6 +141,10 @@ enum ModuleKey {
   EXAMS
   FINANCE
   REPORTS
+  DISCIPLINE
+  LESSON_PLANS
+  INVENTORY
+  COMMUNICATION
 }
 
 model School {

@@ -8,6 +8,7 @@ import {
   Phone,
   Receipt,
   RotateCcw,
+  ShieldAlert,
   Trash2,
   UserRound,
 } from "lucide-react";
@@ -29,6 +30,14 @@ import {
   attendanceRate,
   type StudentStatusValue,
 } from "@/lib/domain/students";
+import {
+  DISCIPLINE_SEVERITY_LABELS,
+  DISCIPLINE_SEVERITY_TONES,
+  DISCIPLINE_STATUS_LABELS,
+  DISCIPLINE_STATUS_TONES,
+  type DisciplineSeverityValue,
+  type DisciplineStatusValue,
+} from "@/lib/domain/operations";
 import {
   Alert,
   Badge,
@@ -74,6 +83,10 @@ export default async function StudentProfilePage({
   const canManageFinance =
     can(user.role, "finance.manage") && moduleEnabled(school.modules, "FINANCE");
   const canViewAttendance = can(user.role, "attendance.view");
+  const canViewDiscipline =
+    can(user.role, "discipline.view") && moduleEnabled(school.modules, "DISCIPLINE");
+  const canPrintFeeStatement =
+    canViewFinance && moduleEnabled(school.modules, "REPORTS");
 
   const [student, bands, classes] = await Promise.all([
     db.student.findFirst({
@@ -89,6 +102,11 @@ export default async function StudentProfilePage({
           take: 5,
           select: { id: true, date: true, status: true },
         },
+        disciplineRecords: {
+          orderBy: [{ status: "asc" }, { incidentDate: "desc" }],
+          take: 6,
+          include: { reportedBy: { select: { name: true } } },
+        },
         marks: {
           orderBy: { updatedAt: "desc" },
           take: 8,
@@ -98,7 +116,14 @@ export default async function StudentProfilePage({
           },
         },
         _count: {
-          select: { marks: true, charges: true, payments: true, ledgerEntries: true, attendances: true },
+          select: {
+            marks: true,
+            charges: true,
+            payments: true,
+            ledgerEntries: true,
+            attendances: true,
+            disciplineRecords: true,
+          },
         },
       },
     }),
@@ -132,7 +157,8 @@ export default async function StudentProfilePage({
       student._count.charges +
       student._count.payments +
       student._count.ledgerEntries +
-      student._count.attendances >
+      student._count.attendances +
+      student._count.disciplineRecords >
     0;
   const recentLedger = student.ledgerEntries.slice(0, 8);
 
@@ -223,7 +249,15 @@ export default async function StudentProfilePage({
               description="Ledger charges, payments and reimbursements for this learner."
               action={
                 canViewFinance || canManageFinance ? (
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    {canPrintFeeStatement ? (
+                      <Link
+                        href={`/reports/fee-statement?student=${student.id}&term=all`}
+                        className="text-xs font-semibold text-brand hover:underline"
+                      >
+                        Print statement
+                      </Link>
+                    ) : null}
                     {canManageFinance ? (
                       <Link
                         href={`/finance/bill?student=${student.id}`}
@@ -308,6 +342,72 @@ export default async function StudentProfilePage({
               </p>
             )}
           </Card>
+
+          {canViewDiscipline ? (
+            <Card className="p-6">
+              <SectionHeading
+                title="Discipline"
+                description="Conduct incidents, severity and follow-up actions."
+                action={
+                  <Link
+                    href={student.classId ? `/discipline?classId=${student.classId}` : "/discipline"}
+                    className="text-xs font-semibold text-brand hover:underline"
+                  >
+                    Open discipline
+                  </Link>
+                }
+              />
+              {student.disciplineRecords.length ? (
+                <ul className="mt-4 divide-y divide-line">
+                  {student.disciplineRecords.map((record) => {
+                    const severity = record.severity as DisciplineSeverityValue;
+                    const status = record.status as DisciplineStatusValue;
+                    return (
+                      <li key={record.id} className="py-3 first:pt-0 last:pb-0">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge tone={DISCIPLINE_SEVERITY_TONES[severity]}>
+                                {DISCIPLINE_SEVERITY_LABELS[severity]}
+                              </Badge>
+                              <Badge tone={DISCIPLINE_STATUS_TONES[status]}>
+                                {DISCIPLINE_STATUS_LABELS[status]}
+                              </Badge>
+                            </div>
+                            <p className="mt-1 text-sm font-medium text-ink">{record.category}</p>
+                            <p className="mt-1 whitespace-pre-line text-xs text-muted">
+                              {record.description}
+                            </p>
+                            {record.actionTaken ? (
+                              <p className="mt-1 whitespace-pre-line text-xs text-muted">
+                                <span className="font-semibold text-ink">Action:</span>{" "}
+                                {record.actionTaken}
+                              </p>
+                            ) : null}
+                          </div>
+                          <span className="shrink-0 whitespace-nowrap text-xs text-muted">
+                            {formatDate(record.incidentDate)}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11px] text-muted">
+                          {record.reportedBy ? `Reported by ${record.reportedBy.name}` : "Reported by staff"}
+                          {record.resolvedAt ? ` · Resolved ${formatDate(record.resolvedAt)}` : ""}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <div className="mt-4">
+                  <EmptyState
+                    icon={ShieldAlert}
+                    title="No discipline records"
+                    description="Conduct incidents and actions taken will appear here when logged."
+                  />
+                </div>
+              )}
+            </Card>
+          ) : null}
 
           <Card className="p-6">
             <SectionHeading

@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { requireCapability } from "@/lib/auth/guard";
 import { requireSchool } from "@/lib/data/school";
 import { logAudit } from "@/lib/actions/audit";
-import { isScopedRole, teacherScope, type Role } from "@/lib/rbac";
+import { isScopedRole, requireModule, teacherScope, type Role } from "@/lib/rbac";
 import { todayInNairobi } from "@/lib/domain/attendance";
 import {
   DISCIPLINE_CATEGORIES,
@@ -61,6 +61,9 @@ export async function createDisciplineRecord(
 ): Promise<DisciplineFormState> {
   const user = await requireCapability("discipline.manage");
   const school = await requireSchool();
+  if (!requireModule(school.modules, "DISCIPLINE")) {
+    return { error: "The Discipline module is disabled." };
+  }
 
   const parsed = recordSchema.safeParse({
     studentId: formData.get("studentId"),
@@ -127,6 +130,7 @@ export async function createDisciplineRecord(
 async function recordForAction(formData: FormData) {
   const user = await requireCapability("discipline.manage");
   const school = await requireSchool();
+  if (!requireModule(school.modules, "DISCIPLINE")) redirect("/forbidden");
   const id = String(formData.get("id") || "").trim();
   const record = await db.disciplineRecord.findFirst({
     where: { id, schoolId: school.id },

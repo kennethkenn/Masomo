@@ -47,7 +47,16 @@ export const DEFAULT_GRADE_BANDS: GradeBandSeed[] = [
   },
 ];
 
-export const DEFAULT_MODULES = ["TIMETABLE", "EXAMS", "FINANCE", "REPORTS"] as const;
+export const DEFAULT_MODULES = [
+  "TIMETABLE",
+  "EXAMS",
+  "FINANCE",
+  "REPORTS",
+  "DISCIPLINE",
+  "LESSON_PLANS",
+  "INVENTORY",
+  "COMMUNICATION",
+] as const;
 
 export const TEACHING_PERIODS = [
   { period: 0, start: "08:00", end: "08:40", label: "P1" },

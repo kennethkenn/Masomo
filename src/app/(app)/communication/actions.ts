@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { requireCapability } from "@/lib/auth/guard";
 import { requireSchool } from "@/lib/data/school";
 import { logAudit } from "@/lib/actions/audit";
-import { isScopedRole, teacherScope } from "@/lib/rbac";
+import { isScopedRole, requireModule, teacherScope } from "@/lib/rbac";
 import {
   COMMUNICATION_CHANNELS,
   COMMUNICATION_AUDIENCES,
@@ -39,6 +39,9 @@ export async function logCommunication(
 ): Promise<CommunicationFormState> {
   const user = await requireCapability("communication.manage");
   const school = await requireSchool();
+  if (!requireModule(school.modules, "COMMUNICATION")) {
+    return { error: "The Parent communication module is disabled." };
+  }
 
   const parsed = messageSchema.safeParse({
     audience: formData.get("audience"),
@@ -149,6 +152,7 @@ export async function logCommunication(
 export async function deleteCommunication(formData: FormData) {
   const user = await requireCapability("communication.manage");
   const school = await requireSchool();
+  if (!requireModule(school.modules, "COMMUNICATION")) redirect("/forbidden");
   const id = String(formData.get("id") || "").trim();
 
   const message = await db.parentCommunication.findFirst({
