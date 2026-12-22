@@ -353,10 +353,10 @@ export default async function StudentProfilePage({
                     </span>
                     <span
                       className={`tabular w-28 shrink-0 text-right font-semibold ${entry.type === "PAYMENT"
-                          ? "text-success"
-                          : entry.type === "REFUND" || entry.type === "REVERSAL"
-                            ? "text-amber-700 dark:text-amber-400"
-                            : "text-ink"
+                        ? "text-success"
+                        : entry.type === "REFUND" || entry.type === "REVERSAL"
+                          ? "text-amber-700 dark:text-amber-400"
+                          : "text-ink"
                         }`}
                     >
                       {formatKES(entry.amount)}

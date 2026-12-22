@@ -70,19 +70,12 @@ export function LoginForm({
         <div className="mt-8 flex flex-col items-center gap-3 rounded-lg border border-line bg-[var(--color-surface)] p-4">
           <ShieldCheck className="size-4 text-success" />
           <p className="text-xs text-muted text-center leading-5">
-            Access is limited to staff accounts created during setup.{" "}
+            Access is limited to staff accounts.{" "}
             <span className="font-medium text-ink">
               Forgot your credentials? Ask your school administrator.
             </span>
           </p>
         </div>
-
-        <p className="mt-8 text-center text-xs text-muted">
-          New school?{" "}
-          <Link href="/setup" className="font-medium text-brand hover:underline">
-            Set up Masomo
-          </Link>
-        </p>
       </div>
     </div>
   );
